@@ -4277,7 +4277,7 @@ var KitKunci = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.1.1';
+var VERSI_APP = '4.2.0'; // 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -4525,8 +4525,13 @@ async function panggilServer(isi, url, kred) {
 }
 function pakaiAkses(a) {
   if (!a) return;
+  var menuLama = teksMenuMati(APP.sinkron.akses);
   APP.sinkron.akses = a; APP.sinkron.pengguna = a.pengguna; GAS.email = a.pengguna;
+  if (menuLama !== teksMenuMati(a) && typeof kabarStatus === 'function') setTimeout(kabarStatus, 0); // 4.2.0 (5D): menu berubah → tampilan menyesuaikan
 }
+/** 4.2.0 (LENSA Suite 5D): menu yang dimatikan pengelola untuk peran perangkat ini (Pemilik selalu lengkap). */
+function menuMati() { var a = infoAkses(); return a && a.peran !== 'Pemilik' && Array.isArray(a.menuMati) ? a.menuMati : []; }
+function teksMenuMati(a) { return a && Array.isArray(a.menuMati) ? a.menuMati.slice().sort().join(',') : ''; }
 /** Perangkat lama (KUNCI bersama) → terdaftar dengan token sendiri. Server lama (≤2.4) → tetap KUNCI. */
 async function pastikanTerdaftar() {
   var s = APP.sinkron;
@@ -5035,6 +5040,7 @@ function statusSinkron() {
 
 window.__mt3 = {
   siap: function () { return JMB.siap; },
+  menuMati: menuMati, // 4.2.0 (5D)
   status: statusSinkron,
   aktif: sinkronAktif,
   adaData: adaData,
@@ -5243,18 +5249,33 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   const kelNama = c => (K().find(k => k.kode === c) || {}).nama || c;
   const W = () => (S.boot && S.boot.wilayah) || { kecamatan: [], desa: {} };
 
+  // 4.2.0 (LENSA Suite 5D): menu yang dimatikan pengelola dari Pusat Kendali LENSA (Beranda & Data selalu ada)
+  const menuMati = () => (M3.menuMati ? M3.menuMati() : []);
+  const viewBoleh = v => menuMati().indexOf(TAB_OF[v] || 'pengaturan') < 0;
+  function terapkanMenu() {
+    const m = menuMati();
+    $$('#tabbar button[data-tab]').forEach(b => { b.style.display = m.indexOf(b.dataset.tab) >= 0 ? 'none' : ''; });
+  }
+  function tolakMenu() { toast('Menu ini dimatikan oleh pengelola (LENSA PK).', 'err'); }
+
   function go(view, params, replace) {
+    if (!viewBoleh(view)) { tolakMenu(); return tab('beranda'); }
     if (!replace) S.stack.push({ view: S.view, params: S.params });
     S.view = view; S.params = params || {};
     render();
   }
-  function tab(view) { S.stack = []; S.view = view; S.params = {}; render(); }
+  function tab(view) {
+    if (!viewBoleh(view)) { tolakMenu(); view = 'beranda'; }
+    S.stack = []; S.view = view; S.params = {}; render();
+  }
   function back() { const p = S.stack.pop(); if (p) { S.view = p.view; S.params = p.params; render(); } }
   function setTitle(t, sub) { $('#title').textContent = t; $('#sub').textContent = sub || ''; document.title = t + ' · MyTagihan Desa'; }
 
   /** diam = muat ulang karena data baru dari sinkron: posisi gulir dipertahankan, tanpa kerangka "memuat". */
   async function render(diam) {
     const v = $('#view');
+    if (!viewBoleh(S.view)) { S.view = 'beranda'; S.params = {}; S.stack = []; } // 5D: menu yang baru dimatikan → Beranda
+    terapkanMenu();
     const t = TAB_OF[S.view] || 'pengaturan';
     $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     $('#back').hidden = !S.stack.length;
@@ -6961,6 +6982,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       '<button data-m="sync">' + IKON_SYNC + '<span>Sinkron sekarang<small>' + esc(teksSinkron(st)) + '</small></span></button>' +
       (st.pin ? '<button data-m="kunci"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Kunci sekarang</button>' : '');
     document.body.appendChild(m);
+    if (!viewBoleh('dasbor')) { const bd = $('[data-m="dasbor"]', m); if (bd) bd.remove(); } // 4.2.0 (5D)
     $$('[data-m]', m).forEach(b => b.onclick = () => {
       tutupMenu();
       const k = b.dataset.m;
@@ -6998,6 +7020,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const sc = $('#layer .scrim:last-child'); if (sc) sc.click(); else tutupMenu(); } });
   window.__mt = { S, go, tab, pdfLaporan, render };
   M3.onStatus(renderStatus);
+  M3.onStatus(() => { terapkanMenu(); if (!viewBoleh(S.view)) tab('beranda'); }); // 4.2.0 (5D): menu dari Pusat Kendali
   M3.onBerubah(segarkan);
   M3.siap().then(() => { renderStatus(); render(); }, e => { $('#view').innerHTML = '<div class="card pad"><p class="note err">' + esc(e.message) + '</p></div>'; });
 })();
