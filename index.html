@@ -730,7 +730,7 @@ const SH = {
 /** Kolom tiap sheet acuan. Kolom pertama = kunci unik. */
 const SCHEMA = {
   kelompok: ['Kode', 'Nama', 'Induk', 'Jenis Kepesertaan', 'Program Awal', 'Urutan', 'Hitung Kelengkapan', 'Tingkat'],
-  npp: ['NPP', 'Kelompok', 'Kecamatan', 'Desa', 'Nama Badan Usaha', 'Jenis Program', 'Kode Bayar', 'Status'],
+  npp: ['NPP', 'Kelompok', 'Kecamatan', 'Desa', 'Nama Badan Usaha', 'Jenis Program', 'Kode Bayar', 'Status', 'Tagih Surat'], // 2.6.3: Tagih Surat = Ya/Tidak (centang saat membuat tagihan)
   acuan_upah: ['ID', 'Jenis', 'Tingkat', 'Kode', 'Nilai', 'Berlaku Mulai', 'Dicatat Oleh', 'Waktu'],
   keringanan: ['ID', 'Nama', 'Kelompok', 'Komponen', 'Potongan (%)', 'Mulai', 'Selesai', 'Dasar', 'Status'],
   tarif: ['Kunci', 'Jenis', 'Komponen', 'Nilai', 'Satuan', 'Keterangan'],
@@ -1075,7 +1075,8 @@ function loadMaster_() {
     const rec = {
       npp, kel: String(o.Kelompok).trim(), kec: String(o.Kecamatan).trim(), desa: String(o.Desa).trim(),
       nama: String(o['Nama Badan Usaha'] || ''), program: String(o['Jenis Program'] || '').trim(),
-      kodeBayar: norm_(o['Kode Bayar']).replace(/^'/, ''), aktif: String(o.Status || 'Aktif').trim() !== 'Nonaktif'
+      kodeBayar: norm_(o['Kode Bayar']).replace(/^'/, ''), aktif: String(o.Status || 'Aktif').trim() !== 'Nonaktif',
+      surat: (function (v) { return /^ya$/i.test(v) ? 'Ya' : /^tidak$/i.test(v) ? 'Tidak' : ''; })(String(o['Tagih Surat'] || '').trim()) // 2.6.3
     };
     M.npp[npp] = rec;
     if (rec.aktif || !M.nppByLoc[locKey_(rec.kel, rec.kec, rec.desa)]) M.nppByLoc[locKey_(rec.kel, rec.kec, rec.desa)] = npp;
@@ -2244,8 +2245,9 @@ function kelLabel_(M, codes) {
   return { nama: codes.map(c => M.kel[c].nama).join(', '), kode: codes.join('+') };
 }
 
-/** Menghitung tagihan per NPP. */
-function hitungTagihan_(M, P, months, sel, saldoFn) {
+/** Menghitung tagihan per NPP. keluar (2.6.3) = { npp: true } NPP yang tidak dicentang (tidak ikut surat tagihan). */
+function hitungTagihan_(M, P, months, sel, saldoFn, keluar) {
+  keluar = keluar || {};
   const by = {};
   const masalah = {};
   let tanpaNpp = 0;
@@ -2257,7 +2259,7 @@ function hitungTagihan_(M, P, months, sel, saldoFn) {
       const npp = nppOf_(M, p);
       if (!npp) { if (sel[kelOf_(p)]) tanpaNpp++; return; }
       const n = M.npp[npp];
-      if (!sel[n.kel]) return;
+      if (!sel[n.kel] || keluar[npp]) return;
       const r = iuranOrang_(M, p, ym);
       if (r.error) { masalah[r.error] = (masalah[r.error] || 0) + 1; return; }
       if (!by[npp]) by[npp] = { npp, kel: n.kel, nama: n.nama, program: n.program, kec: n.kec, desa: n.desa, months: months.map(() => ({ tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, bjp: 0 })) };
@@ -2271,7 +2273,7 @@ function hitungTagihan_(M, P, months, sel, saldoFn) {
   // Saldo, termasuk NPP yang hanya punya saldo
   Object.keys(M.npp).forEach(npp => {
     const n = M.npp[npp];
-    if (!sel[n.kel]) return;
+    if (!sel[n.kel] || keluar[npp]) return;
     const s = saldoFn(npp);
     if (!s.some(v => v)) return;
     if (!by[npp]) by[npp] = { npp, kel: n.kel, nama: n.nama, program: n.program, kec: n.kec, desa: n.desa, months: months.map(() => ({ tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, bjp: 0 })) };
@@ -2281,6 +2283,48 @@ function hitungTagihan_(M, P, months, sel, saldoFn) {
   return { by, tanpaNpp, kerTotal };
 }
 
+/**
+ * 2.6.3 (LENSA Suite 30 Nov 2026): NPP yang tidak ikut surat tagihan. d.kecuali = daftar NPP yang tidak dicentang (aplikasi 4.3);
+ * tanpa d.kecuali (aplikasi lama / spreadsheet) → NPP bertanda "Tagih Surat" = Tidak di kelompok terpilih.
+ */
+function nppKeluar_(M, sel, d) {
+  const keluar = {};
+  if (Array.isArray(d.kecuali)) d.kecuali.forEach(n => { const k = norm_(n); if (M.npp[k] && sel[M.npp[k].kel]) keluar[k] = true; });
+  else Object.keys(M.npp).forEach(n => { if (sel[M.npp[n].kel] && M.npp[n].surat === 'Tidak') keluar[n] = true; });
+  return keluar;
+}
+/** 2.6.3: mencatat centang di kolom "Tagih Surat" sheet npp (Ya = ikut surat, Tidak = ditagih satu per satu) — dibaca LENSA lewat Hub. */
+function catatTagihSurat_(M, sel, keluar, tx) {
+  const sh = ensureSheet_(SH.NPP, SCHEMA.npp), t = table_(SH.NPP, 'NPP'), jN = t.ix('NPP'), jS = t.ix('Tagih Surat');
+  if (jN < 0 || jS < 0 || !t.rows.length) return 0;
+  let ubah = 0;
+  const kol = t.rows.map(r => {
+    const n = norm_(r[jN]), lama = String(r[jS] === null || r[jS] === undefined ? '' : r[jS]).trim();
+    if (!M.npp[n] || !sel[M.npp[n].kel]) return [r[jS] === undefined ? '' : r[jS]];
+    const v = keluar[n] ? 'Tidak' : 'Ya';
+    if (v !== lama) { ubah++; tx.details.push([tx.id, SH.NPP, n, 'update', JSON.stringify({ 'Tagih Surat': lama }), JSON.stringify({ 'Tagih Surat': v })]); }
+    return [v];
+  });
+  if (ubah) sh.getRange(2, jS + 1, kol.length, 1).setValues(kol);
+  return ubah;
+}
+/** 2.6.3: daftar NPP kelompok terpilih untuk dicentang sebelum membuat tagihan (centang = ikut surat tagihan). */
+function apiNppTagih(d) {
+  d = d || {};
+  const M = loadMaster_(), codes = (d.kelompok || []).filter(c => M.kel[c]), sel = {};
+  codes.forEach(c => { sel[c] = true; });
+  const ym = nowYm_(), end = monthEnd_(ym), tk = {};
+  readPeserta_().list.forEach(p => { if (!billable_(p, end)) return; const n = nppOf_(M, p); if (n) tk[n] = (tk[n] || 0) + 1; });
+  return {
+    kelompok: M.kelList.filter(g => sel[g.kode]).map(g => ({
+      kode: g.kode, nama: g.nama, jenis: g.jenis,
+      npp: Object.keys(M.npp).filter(n => M.npp[n].kel === g.kode && (M.npp[n].aktif || tk[n]))
+        .map(n => { const r = M.npp[n]; return { npp: n, nama: r.nama, kec: r.kec, desa: r.desa, tk: tk[n] || 0, surat: r.surat, aktif: r.aktif }; })
+        .sort((a, b) => a.kec.localeCompare(b.kec) || a.desa.localeCompare(b.desa) || a.npp.localeCompare(b.npp))
+    }))
+  };
+}
+
 function apiBuatTagihan(d) {
   return withLock_(() => {
     const M = loadMaster_();
@@ -2288,6 +2332,7 @@ function apiBuatTagihan(d) {
     if (!codes.length) throw new Error('Pilih minimal satu kelompok.');
     if (['Bulanan', 'Triwulan'].indexOf(d.periode) === -1) throw new Error('Pilih periode.');
     const sel = {}; codes.forEach(c => { sel[c] = true; });
+    const keluar = nppKeluar_(M, sel, d);
     const per = periode_(d.periode, d.bulan);
     const P = readPeserta_().list;
     let saldoFn;
@@ -2299,7 +2344,7 @@ function apiBuatTagihan(d) {
       const s = saldoTriwulan_(per.months.map(namaBulan_));
       saldoFn = (npp) => s[npp] || [0, 0, 0];
     }
-    const H = hitungTagihan_(M, P, per.months, sel, saldoFn);
+    const H = hitungTagihan_(M, P, per.months, sel, saldoFn, keluar);
     const list = Object.keys(H.by).map(k => H.by[k]).filter(g => g.months.some(m => m.net > 0 || m.saldo > 0));
     const label = kelLabel_(M, codes);
     const groups = M.kelList.filter(g => sel[g.kode]).map(g => {
@@ -2328,11 +2373,16 @@ function apiBuatTagihan(d) {
     const fileName = 'Tagihan Iuran Desa (' + per.title + ') - ' + label.kode + '.xlsx';
     let fileExists = false;
     try { fileExists = folder_().getFilesByName(fileName).hasNext(); } catch (e) { /* aplikasi tanpa Drive: diperiksa saat mengarsip */ }
-    const tx = new Tx('Buat tagihan', d.periode + ' ' + per.title + ' · ' + label.nama + ' · Rp' + Math.round(tot.total).toLocaleString('id-ID'), false);
+    const nKeluar = Object.keys(keluar).length;
+    const tx = new Tx('Buat tagihan', d.periode + ' ' + per.title + ' · ' + label.nama + ' · Rp' + Math.round(tot.total).toLocaleString('id-ID') +
+      (nKeluar ? ' · ' + nKeluar + ' NPP tidak ikut surat' : ''), false);
+    catatTagihSurat_(M, sel, keluar, tx);
     tx.commit();
     return {
       periode: d.periode, bulan: per.months[0], months: per.months, title: per.title, kelompok: codes, kelompokNama: label.nama,
       fileName, fileExists, tanpaNpp: H.tanpaNpp, totals: tot, program: prog, bebasJP: bjp, keringanan: kerList,
+      kecuali: Object.keys(keluar), dikeluarkan: Object.keys(keluar).map(n => ({ npp: n, nama: M.npp[n].nama, kel: M.npp[n].kel, kelNama: (M.kel[M.npp[n].kel] || {}).nama || M.npp[n].kel, kec: M.npp[n].kec, desa: M.npp[n].desa }))
+        .sort((a, b) => a.kelNama.localeCompare(b.kelNama) || a.kec.localeCompare(b.kec) || a.desa.localeCompare(b.desa)),
       judul: judulTagihan_(), terbilang: terbilang_(tot.total),
       groups: groups.map(g => ({
         kode: g.kode, nama: g.nama, jenis: g.jenis, sub: g.sub,
@@ -2531,13 +2581,14 @@ function apiBuatLampiran(d) {
     const codes = (d.kelompok || []).filter(c => M.kel[c]);
     if (!codes.length) throw new Error('Pilih minimal satu kelompok.');
     const sel = {}; codes.forEach(c => { sel[c] = true; });
+    const keluar = nppKeluar_(M, sel, d); // 2.6.3: NPP yang tidak ikut surat tagihan tidak masuk lampiran
     const per = periode_('Triwulan', d.bulan);
     const P = readPeserta_().list;
     const rows = [];
     const totals = [0, 0, 0, 0];
     P.forEach(p => {
       const npp = nppOf_(M, p);
-      if (!npp || !sel[M.npp[npp].kel]) return;
+      if (!npp || !sel[M.npp[npp].kel] || keluar[npp]) return;
       const per3 = per.months.map(ym => billable_(p, monthEnd_(ym)) ? iuranOrang_(M, p, ym) : null);
       if (!per3.some(Boolean)) return;
       const bad = per3.find(r => r && r.error);
@@ -3374,7 +3425,7 @@ function apiMap_() {
     tambahKeringanan: apiTambahKeringanan, akhiriKeringanan: apiAkhiriKeringanan,
     pengaturan: apiPengaturan, simpanPengaturan: apiSimpanPengaturan, target: apiTarget, simpanTarget: apiSimpanTarget,
     // Tagihan
-    buatTagihan: apiBuatTagihan, buatLampiran: apiBuatLampiran, arsipkan: apiArsipkan, pdfSheet: apiPdfSheet,
+    buatTagihan: apiBuatTagihan, buatLampiran: apiBuatLampiran, nppTagih: apiNppTagih, arsipkan: apiArsipkan, pdfSheet: apiPdfSheet,
     daftarArsip: apiDaftarArsip, infoIbr: apiInfoIbr, imporIbr: apiImporIbr,
     // Laporan & riwayat
     arsipAda: apiArsipAda,
@@ -4271,13 +4322,172 @@ var KitKunci = (function () {
   return api;
 })();
 
+/* === kit/xlsx-tulis.js (LENSA Suite) === */
+/**
+ * kit/xlsx-tulis.js — LENSA Suite (30 Nov 2026): menulis file Excel .xlsx langsung di perangkat (tanpa sinyal, tanpa pustaka luar).
+ * Dipakai MyTagihan Desa 4.3 (Unduh Excel tagihan). ES5; zip tanpa kompresi (STORE) + CRC32.
+ *
+ * KitTulisXlsx.buat([{ nama, kolom: [lebar karakter…], baris: [[sel…]…], gabung: ['A1:F1'], beku: n, lanskap }]) → Uint8Array
+ *   sel = nilai (angka / teks / null) atau { v, s: gaya }
+ *   gaya = { b: tebal, i: miring, sz: ukuran, warna: 'RRGGBB', isi: 'RRGGBB' (latar), rata: 'left'|'center'|'right',
+ *            fmt: '#,##0' | 'Rp' | '@' (teks), garis: true (garis tipis), bungkus: true }
+ * KitTulisXlsx.unduh(nama, bytes): mengunduh di browser.
+ */
+var KitTulisXlsx = (function () {
+  'use strict';
+  var MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  /* ---------- zip (STORE) ---------- */
+  var CRC = (function () {
+    var t = [];
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function utf8(s) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s);
+    var out = [], str = unescape(encodeURIComponent(s));
+    for (var i = 0; i < str.length; i++) out.push(str.charCodeAt(i));
+    return new Uint8Array(out);
+  }
+  function zip(berkas) { // [{ nama, isi: Uint8Array }]
+    var bagian = [], pusat = [], posisi = 0, d = new Date();
+    var jam = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
+    var tgl = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    function u16(a, v) { a.push(v & 0xFF, (v >>> 8) & 0xFF); }
+    function u32(a, v) { a.push(v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF); }
+    berkas.forEach(function (f) {
+      var nm = utf8(f.nama), crc = crc32(f.isi), h = [];
+      u32(h, 0x04034b50); u16(h, 20); u16(h, 0x0800); u16(h, 0); u16(h, jam); u16(h, tgl);
+      u32(h, crc); u32(h, f.isi.length); u32(h, f.isi.length); u16(h, nm.length); u16(h, 0);
+      var kepala = new Uint8Array(h.length + nm.length); kepala.set(h, 0); kepala.set(nm, h.length);
+      bagian.push(kepala, f.isi);
+      var c = [];
+      u32(c, 0x02014b50); u16(c, 20); u16(c, 20); u16(c, 0x0800); u16(c, 0); u16(c, jam); u16(c, tgl);
+      u32(c, crc); u32(c, f.isi.length); u32(c, f.isi.length); u16(c, nm.length); u16(c, 0); u16(c, 0); u16(c, 0); u16(c, 0); u32(c, 0); u32(c, posisi);
+      var cd = new Uint8Array(c.length + nm.length); cd.set(c, 0); cd.set(nm, c.length);
+      pusat.push(cd);
+      posisi += kepala.length + f.isi.length;
+    });
+    var besarPusat = pusat.reduce(function (s, x) { return s + x.length; }, 0), e = [];
+    u32(e, 0x06054b50); u16(e, 0); u16(e, 0); u16(e, berkas.length); u16(e, berkas.length); u32(e, besarPusat); u32(e, posisi); u16(e, 0);
+    var semua = bagian.concat(pusat, [new Uint8Array(e)]), total = semua.reduce(function (s, x) { return s + x.length; }, 0);
+    var out = new Uint8Array(total), p = 0;
+    semua.forEach(function (x) { out.set(x, p); p += x.length; });
+    return out;
+  }
+
+  /* ---------- xml ---------- */
+  function esc(s) {
+    return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function huruf(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function warna(c) { c = String(c || '').replace('#', '').toUpperCase(); return /^[0-9A-F]{6}$/.test(c) ? 'FF' + c : ''; }
+
+  function Gaya() {
+    this.font = ['<font><sz val="11"/><name val="Calibri"/></font>']; this.fontKey = { '': 0 };
+    this.fill = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>']; this.fillKey = { '': 0 };
+    this.xf = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>']; this.xfKey = { '': 0 };
+  }
+  Gaya.prototype.id = function (g) {
+    if (!g) return 0;
+    var fk = [g.b ? 1 : 0, g.i ? 1 : 0, g.sz || 11, warna(g.warna)].join('|'), fid = this.fontKey[fk];
+    if (fid === undefined) {
+      fid = this.font.length; this.fontKey[fk] = fid;
+      this.font.push('<font>' + (g.b ? '<b/>' : '') + (g.i ? '<i/>' : '') + '<sz val="' + (g.sz || 11) + '"/>' + (warna(g.warna) ? '<color rgb="' + warna(g.warna) + '"/>' : '') + '<name val="Calibri"/></font>');
+    }
+    var ik = warna(g.isi), iid = ik ? this.fillKey[ik] : 0;
+    if (iid === undefined) { iid = this.fill.length; this.fillKey[ik] = iid; this.fill.push('<fill><patternFill patternType="solid"><fgColor rgb="' + ik + '"/><bgColor indexed="64"/></patternFill></fill>'); }
+    var nf = g.fmt === '#,##0' ? 3 : g.fmt === 'Rp' ? 164 : g.fmt === '@' ? 49 : 0, bid = g.garis ? 1 : 0;
+    var al = (g.rata || g.bungkus || g.tengah) ? '<alignment' + (g.rata ? ' horizontal="' + g.rata + '"' : '') + ' vertical="center"' + (g.bungkus ? ' wrapText="1"' : '') + '/>' : '';
+    var xk = [nf, fid, iid, bid, al].join('|'), xid = this.xfKey[xk];
+    if (xid === undefined) {
+      xid = this.xf.length; this.xfKey[xk] = xid;
+      this.xf.push('<xf numFmtId="' + nf + '" fontId="' + fid + '" fillId="' + iid + '" borderId="' + bid + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"' +
+        (al ? ' applyAlignment="1">' + al + '</xf>' : '/>'));
+    }
+    return xid;
+  };
+  Gaya.prototype.xml = function () {
+    var tipis = '<left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/>';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0"/></numFmts>' +
+      '<fonts count="' + this.font.length + '">' + this.font.join('') + '</fonts>' +
+      '<fills count="' + this.fill.length + '">' + this.fill.join('') + '</fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + tipis + '</border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="' + this.xf.length + '">' + this.xf.join('') + '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  };
+
+  function lembarXml(L, G) {
+    var baris = (L.baris || []).map(function (r, i) {
+      var sel = (r || []).map(function (c, j) {
+        var v = c, g = null;
+        if (c !== null && typeof c === 'object' && !(c instanceof Date)) { v = c.v; g = c.s; }
+        var ref = huruf(j) + (i + 1), s = G.id(g), sa = s ? ' s="' + s + '"' : '';
+        if (v === null || v === undefined || v === '') return s ? '<c r="' + ref + '"' + sa + '/>' : '';
+        if (typeof v === 'number' && isFinite(v) && !(g && g.fmt === '@')) return '<c r="' + ref + '"' + sa + '><v>' + v + '</v></c>';
+        return '<c r="' + ref + '"' + sa + ' t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>';
+      }).join('');
+      return '<row r="' + (i + 1) + '">' + sel + '</row>';
+    }).join('');
+    var kol = (L.kolom || []).map(function (w, j) { return '<col min="' + (j + 1) + '" max="' + (j + 1) + '" width="' + (+w || 10) + '" customWidth="1"/>'; }).join('');
+    var beku = +L.beku || 0;
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
+      '<sheetViews><sheetView workbookViewId="0">' + (beku ? '<pane ySplit="' + beku + '" topLeftCell="A' + (beku + 1) + '" activePane="bottomLeft" state="frozen"/>' : '') + '</sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="15"/>' + (kol ? '<cols>' + kol + '</cols>' : '') +
+      '<sheetData>' + baris + '</sheetData>' +
+      ((L.gabung || []).length ? '<mergeCells count="' + L.gabung.length + '">' + L.gabung.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '') +
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
+      '<pageSetup paperSize="9" orientation="' + (L.lanskap ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  }
+  function namaLembar(n, i, dipakai) {
+    var s = String(n || ('Sheet' + (i + 1))).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31).trim() || 'Sheet' + (i + 1), a = s, k = 2;
+    while (dipakai[a.toLowerCase()]) a = s.slice(0, 28) + ' (' + (k++) + ')';
+    dipakai[a.toLowerCase()] = true;
+    return a;
+  }
+
+  function buat(lembar) {
+    var G = new Gaya(), dipakai = {}, nama = lembar.map(function (L, i) { return namaLembar(L.nama, i, dipakai); });
+    var isiLembar = lembar.map(function (L) { return lembarXml(L, G); }); // gaya dikumpulkan dulu
+    var f = [];
+    f.push({ nama: '[Content_Types].xml', isi: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      nama.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') +
+      '</Types>') });
+    f.push({ nama: '_rels/.rels', isi: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') });
+    f.push({ nama: 'xl/workbook.xml', isi: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets>' + nama.map(function (n, i) { return '<sheet name="' + esc(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>') });
+    f.push({ nama: 'xl/_rels/workbook.xml.rels', isi: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      nama.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId' + (nama.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>') });
+    f.push({ nama: 'xl/styles.xml', isi: utf8(G.xml()) });
+    isiLembar.forEach(function (x, i) { f.push({ nama: 'xl/worksheets/sheet' + (i + 1) + '.xml', isi: utf8(x) }); });
+    return zip(f);
+  }
+  function unduh(nama, bytes) {
+    var blob = new Blob([bytes], { type: MIME }), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  var api = { VERSI: '1.0', MIME: MIME, buat: buat, unduh: unduh, huruf: huruf, crc32: crc32 };
+  if (typeof window !== 'undefined') window.KitTulisXlsx = api; // dipakai skrip tampilan (skrip kedua) MyTagihan
+  return api;
+})();
+
 /* === 20-simpan.js === */
 /* ----------------------------------------------------------------------
  *  Penyimpanan di perangkat: IndexedDB 'mytagihan_desa_3'. Semua sheet + pengaturan aplikasi +
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.2.0'; // 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.3.0'; // 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -5506,7 +5716,9 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const T = S.tagihan;
     v.innerHTML =
       acc('1 · Kelompok', '<span id="t-ks"></span>', kelChips(sel), { open: !T, id: 't-kel' }) +
-      acc('2 · Periode', '<span id="t-ps"></span>',
+      // 4.3.0: centang NPP yang ikut surat tagihan (diingat per NPP di kolom "Tagih Surat"; dibaca LENSA PK lewat Hub)
+      acc('2 · NPP yang ditagih', '<span id="t-ns">Memuat…</span>', '<div id="t-npp"><div class="small muted">Memuat daftar NPP…</div></div>', { id: 't-nppacc' }) +
+      acc('3 · Periode', '<span id="t-ps"></span>',
         '<div class="seg" id="t-per"><button data-p="Bulanan" class="' + (per === 'Bulanan' ? 'on' : '') + '">Bulanan</button><button data-p="Triwulan" class="' + (per === 'Triwulan' ? 'on' : '') + '">Triwulan</button></div>' +
         '<div class="field"><label for="t-bln" id="t-bl">Bulan</label><input type="month" id="t-bln" value="' + (LS.get('bulanTagihan', thisMonth())) + '"></div>' +
         '<div class="note info" id="t-info"></div>', { open: !T }) +
@@ -5518,7 +5730,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
         '<div class="btns"><button class="btn" data-pdf="Tagihan">PDF Tagihan</button><button class="btn" data-pdf="Trf Bank Jatim">PDF Trf Bank Jatim</button></div><button class="btn" data-pdf="Lampiran Triwulan">PDF Lampiran Triwulan</button><button class="btn ghost" id="t-arsip">Lihat arsip di Drive</button>' +
         '<p class="small muted" style="margin:0">Tagihan dan PDF Tagihan / Trf dibuat di perangkat (juga tanpa sinyal). Arsip .xlsx dan PDF Lampiran dibuat Google Drive, setelah perubahan terkirim.</p>');
     const ks = () => { $('#t-ks', v).textContent = sel.size ? Array.from(sel).map(kelNama).join(', ') : 'Belum dipilih'; LS.set('kelTagihan', Array.from(sel)); };
-    bindKelChips($('#t-kel', v), sel, ks); ks();
+    const muatNpp = debounce(() => muatNppTagih(v, Array.from(sel)), 250);
+    bindKelChips($('#t-kel', v), sel, () => { ks(); muatNpp(); }); ks(); muatNppTagih(v, Array.from(sel));
     const ps = () => {
       const p = $('#t-per .on', v).dataset.p, b = $('#t-bln', v).value;
       LS.set('periode', p); LS.set('bulanTagihan', b);
@@ -5532,26 +5745,95 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     $$('#t-per button', v).forEach(b => b.onclick = () => { $$('#t-per button', v).forEach(x => x.classList.toggle('on', x === b)); ps(); });
     $('#t-bln', v).onchange = ps; ps();
     $('#t-go', v).onclick = () => buatTagihan(Array.from(sel), $('#t-per .on', v).dataset.p, $('#t-bln', v).value);
-    $('#l-go', v).onclick = () => buatLampiran(Array.from(sel), $('#l-bln', v).value, true);
+    $('#l-go', v).onclick = () => buatLampiran(Array.from(sel), $('#l-bln', v).value, true, nppKecuali(Array.from(sel)));
     $$('[data-pdf]', v).forEach(b => b.onclick = () => pdfLokal(b.dataset.pdf, S.tagihan));
     $('#t-arsip', v).onclick = () => go('arsip');
     if (T) hasilTagihan($('#t-res', v), T);
   }
 
+  /* ---------- 4.3.0: NPP yang ikut surat tagihan ----------
+     S.tgNpp = { kunci, kelompok: [{ kode, nama, jenis, npp: [{ npp, nama, kec, desa, tk, surat }] }] } dari mesin (kolom npp "Tagih Surat");
+     S.tgUbah = { npp: true/false } centang yang diubah di layar ini (belum tersimpan). Tersimpan saat tagihan dibuat. */
+  function centangNpp(n) { return S.tgUbah && n.npp in S.tgUbah ? S.tgUbah[n.npp] : n.surat !== 'Tidak'; }
+  function nppKecuali(kel) {
+    const T = S.tgNpp;
+    if (!T || T.kunci !== kel.slice().sort().join('+')) return undefined; // daftar belum termuat: mesin memakai centang tersimpan
+    const out = [];
+    T.kelompok.forEach(g => g.npp.forEach(n => { if (!centangNpp(n)) out.push(n.npp); }));
+    return out;
+  }
+  async function muatNppTagih(v, kel) {
+    const box = $('#t-npp', v), ns = $('#t-ns', v);
+    if (!box) return;
+    if (!kel.length) { S.tgNpp = null; box.innerHTML = '<div class="small muted">Pilih kelompok dulu.</div>'; ns.textContent = '-'; return; }
+    const kunci = kel.slice().sort().join('+');
+    if (!S.tgNpp || S.tgNpp.kunci !== kunci) {
+      try { S.tgNpp = Object.assign(await api('nppTagih', { kelompok: kel }), { kunci }); }
+      catch (e) { box.innerHTML = '<div class="note err">' + esc(e.message) + '</div>'; ns.textContent = 'gagal memuat'; return; }
+    }
+    if (!$('#t-npp', v)) return;
+    gambarNppTagih(v);
+  }
+  function lokNpp(n) { return n.desa ? esc(n.desa) + ' <span class="muted">· ' + esc(n.kec) + '</span>' : 'Kecamatan ' + esc(n.kec); }
+  function gambarNppTagih(v) {
+    const T = S.tgNpp, box = $('#t-npp', v);
+    if (!T || !box) return;
+    S.tgUbah = S.tgUbah || {};
+    const q = (S.tgCari || '').toLowerCase();
+    const cocok = n => !q || (n.npp + ' ' + n.desa + ' ' + n.kec + ' ' + n.nama).toLowerCase().indexOf(q) >= 0;
+    box.innerHTML = '<p class="small muted" style="margin:0 0 8px">Centang = ikut <b>surat tagihan</b>. NPP yang tidak dicentang tidak masuk Tagihan, Trf Bank Jatim, dan Lampiran, ' +
+      'lalu di LENSA PK ditagih satu per satu lewat WA (Hari ini). Centang diingat untuk bulan berikutnya.</p>' +
+      '<input type="search" id="t-cari" placeholder="Cari desa, kecamatan, atau NPP" value="' + esc(S.tgCari || '') + '" style="margin-bottom:8px">' +
+      (T.kelompok.length ? T.kelompok.map(g => {
+        const daftar = g.npp.filter(cocok), ikut = g.npp.filter(centangNpp).length;
+        let kecLalu = '';
+        const isi = daftar.map(n => {
+          const kep = n.kec !== kecLalu ? '<div class="sec" style="margin:10px 16px 2px">' + esc(n.kec || 'Tanpa kecamatan') + '</div>' : '';
+          kecLalu = n.kec;
+          return kep + '<label class="check"><input type="checkbox" data-tn="' + esc(n.npp) + '"' + (centangNpp(n) ? ' checked' : '') + '><span class="m">' + lokNpp(n) +
+            '<br><span class="small muted">NPP ' + esc(n.npp) + ' · ' + num(n.tk) + ' TK' + (n.surat === 'Tidak' ? ' · sebelumnya tidak ikut' : '') + '</span></span></label>';
+        }).join('');
+        return '<details class="acc flush tg-kel"' + (q ? ' open' : '') + '><summary><span class="st"><span class="tt">' + esc(g.nama) + '</span><br><span class="ss" data-tgn="' + esc(g.kode) + '">' +
+          ikut + ' dari ' + g.npp.length + ' NPP ikut surat</span></span></summary><div class="body" style="padding:0">' +
+          '<div style="display:flex;gap:14px;padding:8px 16px"><button class="link" data-tgsemua="' + esc(g.kode) + '">Centang semua</button><button class="link" data-tgkosong="' + esc(g.kode) + '" style="color:var(--muted)">Kosongkan</button></div>' +
+          (isi || '<div class="empty">Tidak ada yang cocok.</div>') + '</div></details>';
+      }).join('') : '<div class="empty">Belum ada NPP di kelompok ini.</div>');
+    const hitung = () => {
+      let ikut = 0, semua = 0;
+      T.kelompok.forEach(g => {
+        const n = g.npp.filter(centangNpp).length; ikut += n; semua += g.npp.length;
+        const el = $('[data-tgn="' + g.kode + '"]', box); if (el) el.textContent = n + ' dari ' + g.npp.length + ' NPP ikut surat';
+      });
+      $('#t-ns', v).textContent = semua ? ikut + ' dari ' + semua + ' NPP ikut surat' + (semua - ikut ? ' · ' + (semua - ikut) + ' ditagih satu per satu' : '') : 'Tidak ada NPP';
+    };
+    $$('input[data-tn]', box).forEach(c => c.onchange = () => { S.tgUbah[c.dataset.tn] = c.checked; hitung(); });
+    const semuaKel = (kode, nilai) => { const g = T.kelompok.find(x => x.kode === kode); g.npp.filter(cocok).forEach(n => { S.tgUbah[n.npp] = nilai; }); gambarNppTagih(v); };
+    $$('[data-tgsemua]', box).forEach(b => b.onclick = e => { e.preventDefault(); semuaKel(b.dataset.tgsemua, true); });
+    $$('[data-tgkosong]', box).forEach(b => b.onclick = e => { e.preventDefault(); semuaKel(b.dataset.tgkosong, false); });
+    const cari = $('#t-cari', box);
+    cari.oninput = debounce(() => { S.tgCari = cari.value.trim(); gambarNppTagih(v); const c = $('#t-cari', v); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }, 250);
+    hitung();
+  }
+
   async function buatTagihan(kel, periode, bulan) {
     if (!kel.length) return toast('Pilih minimal satu kelompok.', 'err');
     if (!bulan) return toast('Pilih bulan.', 'err');
+    const kecuali = nppKecuali(kel), nSemua = S.tgNpp && kecuali ? S.tgNpp.kelompok.reduce((a, g) => a + g.npp.length, 0) : 0;
+    if (kecuali && nSemua && kecuali.length === nSemua) return toast('Semua NPP tidak dicentang. Centang minimal satu NPP di bagian 2.', 'err');
     const ok = await confirmBox({ title: 'Buat tagihan ' + periode.toLowerCase() + '?', ok: 'Buat tagihan',
-      body: '<dl class="kv"><dt>Kelompok</dt><dd>' + esc(kel.map(kelNama).join(', ')) + '</dd><dt>Mulai</dt><dd>' + blnID(bulan) + (periode === 'Triwulan' ? ' (3 bulan)' : '') + '</dd></dl><p class="small muted">Isi sheet Tagihan' + (periode === 'Bulanan' ? ' dan Trf Bank Jatim' : '') + ' diganti dengan hasil baru.</p>' });
+      body: '<dl class="kv"><dt>Kelompok</dt><dd>' + esc(kel.map(kelNama).join(', ')) + '</dd>' +
+        (kecuali ? '<dt>NPP</dt><dd>' + num(nSemua - kecuali.length) + ' ikut surat' + (kecuali.length ? ' · ' + num(kecuali.length) + ' tidak dicentang' : '') + '</dd>' : '') +
+        '<dt>Mulai</dt><dd>' + blnID(bulan) + (periode === 'Triwulan' ? ' (3 bulan)' : '') + '</dd></dl><p class="small muted">Isi sheet Tagihan' + (periode === 'Bulanan' ? ' dan Trf Bank Jatim' : '') + ' diganti dengan hasil baru.</p>' });
     if (!ok) return;
     busy('Menghitung tagihan…');
     let r;
-    try { r = await api('buatTagihan', { periode, bulan, kelompok: kel }); } catch (e) { return fail(e); }
+    try { r = await api('buatTagihan', { periode, bulan, kelompok: kel, kecuali }); } catch (e) { return fail(e); }
     busy(false);
     S.tagihan = Object.assign(r, { archive: null, lampiran: false });
+    S.tgUbah = {}; S.tgNpp = null; // centang sudah tersimpan di kolom "Tagih Surat"
     render();
-    toast('Tagihan dihitung. Sheet Tagihan' + (periode === 'Bulanan' ? ' & Trf Bank Jatim' : '') + ' di spreadsheet ikut diperbarui saat sinkron.');
-    if (periode === 'Triwulan' && await confirmBox({ title: 'Buat Lampiran Triwulan juga?', ok: 'Ya, buat', cancel: 'Tidak' })) await buatLampiran(kel, bulan, false);
+    toast('Tagihan selesai. Unduh Excel tersedia di bawah; sheet Tagihan' + (periode === 'Bulanan' ? ' & Trf Bank Jatim' : '') + ' di spreadsheet ikut diperbarui saat sinkron.');
+    if (periode === 'Triwulan' && await confirmBox({ title: 'Buat Lampiran Triwulan juga?', ok: 'Ya, buat', cancel: 'Tidak' })) await buatLampiran(kel, bulan, false, r.kecuali);
     await arsipTagihan(false);
   }
 
@@ -5579,12 +5861,13 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     } catch (e) { fail(e); }
   }
 
-  async function buatLampiran(kel, bulan, ask) {
+  async function buatLampiran(kel, bulan, ask, kecuali) {
     if (!kel.length) return toast('Pilih kelompok di bagian 1.', 'err');
-    if (ask && !await confirmBox({ title: 'Buat Lampiran Triwulan?', body: '<p>' + esc(kel.map(kelNama).join(', ')) + ' · mulai ' + blnID(bulan) + '</p>', ok: 'Buat' })) return;
+    if (ask && !await confirmBox({ title: 'Buat Lampiran Triwulan?', body: '<p>' + esc(kel.map(kelNama).join(', ')) + ' · mulai ' + blnID(bulan) + '</p>' +
+      (kecuali && kecuali.length ? '<p class="small muted">' + num(kecuali.length) + ' NPP yang tidak dicentang tidak ikut lampiran.</p>' : ''), ok: 'Buat' })) return;
     busy('Membuat Lampiran Triwulan…');
     try {
-      const r = await api('buatLampiran', { bulan, kelompok: kel });
+      const r = await api('buatLampiran', Object.assign({ bulan, kelompok: kel }, kecuali ? { kecuali } : {}));
       busy(false); if (S.tagihan) S.tagihan.lampiran = true;
       toast(r.message + ' Total ' + rp(r.totals[3]) + '.');
     } catch (e) { fail(e); }
@@ -5724,15 +6007,21 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     el.innerHTML =
       '<div class="hero-total"><div class="l">Total tagihan · ' + esc(T.title) + '</div><div class="v">' + rp(T.totals.total) + '</div><div class="l">' + esc(T.kelompokNama) + ' · ' + num(T.totals.npp) + ' NPP · ' + num(T.totals.tk) + ' TK</div></div>' +
       (T.tanpaNpp ? '<div class="note warn">' + num(T.tanpaNpp) + ' peserta tidak ikut tagihan karena belum punya NPP.</div>' : '') +
-      '<div class="btns"><button class="btn p" data-pdf="Tagihan">PDF Tagihan</button>' + (tri ? '<button class="btn" data-pdf="Lampiran Triwulan">PDF Lampiran</button>' : '<button class="btn" data-pdf="Trf Bank Jatim">PDF Trf Bank Jatim</button>') + '</div>' +
+      '<button class="btn p block" id="t-xl">Unduh Excel (.xlsx)</button>' + // 4.3.0: dibuat di perangkat, tanpa sinyal
+      '<div class="btns"><button class="btn" data-pdf="Tagihan">PDF Tagihan</button>' + (tri ? '<button class="btn" data-pdf="Lampiran Triwulan">PDF Lampiran</button>' : '<button class="btn" data-pdf="Trf Bank Jatim">PDF Trf Bank Jatim</button>') + '</div>' +
       (T.archive ? '<a class="btn ghost block arsip" href="' + esc(T.archive.fileUrl) + '" target="_blank" rel="noopener"><span>Buka arsip .xlsx di Drive</span><small>' + esc(T.archive.fileName) + '</small></a>' : '<button class="btn ghost block" id="t-ars">Simpan arsip .xlsx ke Drive</button>') +
       acc('Ringkasan', 'Normal ' + rp(T.totals.normal) + (T.totals.ker ? ' · keringanan −' + rp(T.totals.ker) : '') + ' · saldo −' + rp(T.totals.saldo),
         '<dl class="kv"><dt>Iuran normal</dt><dd>' + rp(T.totals.normal) + '</dd><dt>Keringanan</dt><dd>− ' + rp(T.totals.ker) + '</dd><dt>Saldo IJT</dt><dd>− ' + rp(T.totals.saldo) + '</dd><dt>Program 2P / 3P / 4P</dt><dd>' + T.program['2P'] + ' / ' + T.program['3P'] + ' / ' + T.program['4P'] + '</dd><dt>Peserta Bebas JP</dt><dd>' + T.bebasJP + '</dd>' +
         T.keringanan.map(k => '<dt>' + esc(k.nama) + '</dt><dd>− ' + rp(k.total) + '</dd>').join('') + '</dl>' + (tri ? '<p class="small muted">Jumlah TK memakai bulan terakhir triwulan.</p>' : '')) +
+      ((T.dikeluarkan || []).length ? acc('Tidak ikut surat tagihan', num(T.dikeluarkan.length) + ' NPP · ditagih satu per satu (LENSA PK › Hari ini)',
+        T.dikeluarkan.slice(0, 60).map(n => '<div class="row" style="cursor:default"><span class="m"><span class="t1" style="display:block">' + (n.desa ? esc(n.desa) + ' · ' + esc(n.kec) : 'Kecamatan ' + esc(n.kec)) +
+          '</span><span class="t2" style="display:block">' + esc(n.kelNama) + ' · NPP ' + esc(n.npp) + '</span></span></div>').join('') +
+        (T.dikeluarkan.length > 60 ? '<div class="empty">' + (T.dikeluarkan.length - 60) + ' NPP lainnya ada di lembar "Tidak ikut surat" file Excel.</div>' : ''), { cls: 'flush' }) : '') +
       T.groups.map((g, gi) => acc(esc(g.nama), num(g.rows.length) + ' NPP · ' + num(g.sub.tk) + ' TK · <b class="num" style="color:var(--ink)">' + rp(g.sub.total) + '</b>',
         g.rows.slice(0, 40).map((r, i) => '<button class="row" data-g="' + gi + '" data-i="' + i + '"><span class="m"><span class="t1" style="display:block">' + (r.desa ? lokTeks(r) : 'Kecamatan ' + esc(r.kec)) + '</span><span class="t2" style="display:block">NPP ' + esc(r.npp) + ' · ' + esc(r.program) + ' · ' + r.months[r.months.length - 1].tk + ' TK</span></span><b class="num">' + rp(r.total) + '</b></button>').join('') +
         (g.rows.length > 40 ? '<div class="empty">' + (g.rows.length - 40) + ' NPP lainnya ada di sheet Tagihan.</div>' : ''), { cls: 'flush', end: '<span class="b ' + (g.jenis === 'BPU' ? 'bpu' : 'pu') + '">' + g.jenis + '</span>' })).join('');
     $$('[data-pdf]', el).forEach(b => b.onclick = () => pdfLokal(b.dataset.pdf, T));
+    const xl = $('#t-xl', el); if (xl) xl.onclick = () => unduhExcelTagihan(T);
     const ars = $('#t-ars', el); if (ars) ars.onclick = () => arsipTagihan(true);
     $$('[data-g]', el).forEach(b => b.onclick = () => {
       const r = T.groups[+b.dataset.g].rows[+b.dataset.i];
@@ -5750,6 +6039,143 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       '<div class="card">' + (r.items.map(f => '<a class="row" href="' + esc(f.url) + '" target="_blank" rel="noopener" style="text-decoration:none"><span class="m"><span class="t1" style="display:block">' + esc(f.name) + '</span><span class="t2" style="display:block">' + waktuID(f.updated) + ' · ' + num(f.size / 1024) + ' KB</span></span><span class="chev"></span></a>').join('') || '<div class="empty">Belum ada arsip.</div>') + '</div>';
   }
 
+  /* ---- 4.3.0 (LENSA Suite 30 Nov 2026): UNDUH EXCEL tagihan langsung di perangkat (tanpa sinyal) — kit/xlsx-tulis.js ----
+     Isi sama dengan sheet Tagihan + Trf Bank Jatim (bulanan) di spreadsheet; + lembar "Tidak ikut surat" bila ada
+     NPP yang tidak dicentang. Lampiran Triwulan (berisi NIK) tidak ikut: tetap lewat Drive. */
+  const XL_HEAD = '274E13', XL_GROUP = 'E2EFE4', XL_SUB = 'F1F4F0', XL_TOTAL = 'D9EAD3', XL_TRF = 'B03232';
+  function xlGaya(o) { return Object.assign({ garis: true }, o || {}); }
+  function xlBLN3(ym) { return ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4); }
+  function xlKolom(px) { return px.map(w => Math.round(w / 7 * 10) / 10); }
+
+  function lembarTagihanXl(T) {
+    const tri = T.periode === 'Triwulan', adaKer = (T.totals.ker || 0) > 0, groups = T.groups || [];
+    let heads;
+    if (!tri) heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program', 'Jumlah TK'].concat(adaKer ? ['Iuran Normal', 'Keringanan'] : [], ['Iuran', 'Saldo Iuran', 'Total Tagihan']);
+    else {
+      heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program'];
+      T.months.forEach(ym => { const b = xlBLN3(ym); heads.push(b + ' TK', b + ' Iuran', b + ' Saldo'); });
+      if (adaKer) heads.push('Keringanan');
+      heads.push('Total Tagihan');
+    }
+    const W = heads.length, huruf = KitTulisXlsx.huruf, baris = [], gabung = [];
+    const judul = (t, g) => { const r = [{ v: t, s: g }]; while (r.length < W) r.push(null); baris.push(r); gabung.push('A' + baris.length + ':' + huruf(W - 1) + baris.length); };
+    judul(T.judul || 'Tagihan Iuran', { b: true, sz: 14, rata: 'center' });
+    judul('PERIODE ' + T.title, { b: true, sz: 12, rata: 'center' });
+    judul('Kelompok: ' + T.kelompokNama, { rata: 'center' });
+    baris.push([]);
+    baris.push(heads.map(h => ({ v: h, s: xlGaya({ b: true, warna: 'FFFFFF', isi: XL_HEAD, rata: 'center', bungkus: true }) })));
+    const sel = (v, j, isi, tebal) => {
+      const angka = j >= 4 || (!tri && j === 4);
+      if (j === 0) return { v: v, s: xlGaya({ rata: 'center', isi: isi, b: tebal }) };
+      if (j === 1) return { v: v === '' ? '' : String(v), s: xlGaya({ rata: 'center', fmt: '@', isi: isi, b: tebal }) };
+      if (j === 3) return { v: v, s: xlGaya({ rata: 'center', isi: isi, b: tebal }) };
+      if (angka) return { v: v === '' ? '' : Math.round(+v || 0), s: xlGaya({ rata: 'right', fmt: '#,##0', isi: isi, b: tebal }) };
+      return { v: v, s: xlGaya({ isi: isi, b: tebal }) };
+    };
+    let no = 0;
+    const lineOf = r => {
+      if (!tri) { const m = r.months[0]; return [++no, r.npp, r.nama, r.program, m.tk].concat(adaKer ? [m.normal, m.ker] : [], [m.net, m.saldo, r.total]); }
+      const row = [++no, r.npp, r.nama, r.program]; let ker = 0;
+      r.months.forEach(m => { row.push(m.tk, m.net, m.saldo); ker += m.ker; });
+      if (adaKer) row.push(ker);
+      row.push(r.total);
+      return row;
+    };
+    const subOf = (label, rows, sub) => {
+      if (!tri) return ['', '', label, '', sub.tk].concat(adaKer ? [sub.normal, sub.ker] : [], [sub.net, sub.saldo, sub.total]);
+      const row = ['', '', label, ''];
+      for (let i = 0; i < T.months.length; i++) { let tk = 0, net = 0, sal = 0; rows.forEach(r => { tk += r.months[i].tk; net += r.months[i].net; sal += r.months[i].saldo; }); row.push(tk, net, sal); }
+      if (adaKer) row.push(sub.ker);
+      row.push(sub.total);
+      return row;
+    };
+    groups.forEach(g => {
+      const t = [{ v: g.nama.toUpperCase() + ' (' + g.jenis + ')', s: xlGaya({ b: true, isi: XL_GROUP }) }];
+      while (t.length < W) t.push({ v: '', s: xlGaya({ isi: XL_GROUP }) });
+      baris.push(t); gabung.push('A' + baris.length + ':' + huruf(W - 1) + baris.length);
+      g.rows.forEach(r => baris.push(lineOf(r).map((v, j) => sel(v, j))));
+      baris.push(subOf('Subtotal ' + g.nama, g.rows, g.sub).map((v, j) => sel(v, j, XL_SUB, true)));
+    });
+    const semua = [].concat.apply([], groups.map(g => g.rows));
+    baris.push(subOf('TOTAL KESELURUHAN', semua, T.totals).map((v, j) => sel(v, j, XL_TOTAL, true)));
+    // rekap per kelompok (sama dengan spreadsheet, tanpa tanda tangan)
+    baris.push([]);
+    baris.push([null, { v: 'REKAP TAGIHAN', s: { b: true } }]);
+    const rh = ['Kelompok', 'Jenis', 'NPP', 'Jumlah TK', 'Iuran', 'Saldo Iuran', 'Total Tagihan'];
+    baris.push([null].concat(rh.map(h => ({ v: h, s: xlGaya({ b: true, warna: 'FFFFFF', isi: XL_HEAD, rata: 'center' }) }))));
+    const rk = groups.map(g => [g.nama, g.jenis, g.rows.length, g.sub.tk, g.sub.net, g.sub.saldo, g.sub.total]);
+    rk.push(['TOTAL', '', T.totals.npp, T.totals.tk, T.totals.net, T.totals.saldo, T.totals.total]);
+    rk.forEach((r, i) => {
+      const tot = i === rk.length - 1, isi = tot ? XL_TOTAL : '';
+      baris.push([null].concat(r.map((v, j) => j >= 3 ? { v: Math.round(+v || 0), s: xlGaya({ rata: 'right', fmt: '#,##0', isi: isi, b: tot }) }
+        : { v: v, s: xlGaya({ rata: j === 2 ? 'center' : '', isi: isi, b: tot }) })));
+    });
+    baris.push([]);
+    const p = T.program || {}, cat = [['Program', '2P ' + (p['2P'] || 0) + ' TK · 3P ' + (p['3P'] || 0) + ' TK · 4P ' + (p['4P'] || 0) + ' TK' + (T.bebasJP ? ' · Bebas JP ' + T.bebasJP + ' TK' : '')]];
+    (T.keringanan || []).forEach(k => cat.push(['Keringanan', k.nama + ': Rp' + Math.round(k.total).toLocaleString('id-ID')]));
+    if (T.terbilang) cat.push(['Terbilang', T.terbilang]);
+    if (tri) cat.push(['Catatan', 'Jumlah TK memakai bulan terakhir triwulan; kolom Iuran sudah dikurangi keringanan']);
+    if ((T.dikeluarkan || []).length) cat.push(['Tidak ikut surat', T.dikeluarkan.length + ' NPP tidak dicentang (lihat lembar "Tidak ikut surat")']);
+    cat.forEach(c => baris.push([null, { v: c[0], s: { b: true } }, { v: c[1], s: { i: true } }]));
+    const lebar = [40, 110, 300, 70]; for (let c = 5; c <= W; c++) lebar.push(tri ? 90 : 110);
+    return { nama: 'Tagihan', kolom: xlKolom(lebar), baris: baris, gabung: gabung, beku: 5, lanskap: tri || W > 8 };
+  }
+
+  function lembarTrfXl(T) {
+    const heads = ['No', 'NPP', 'Nama Badan Usaha', 'Jumlah TK', 'Kode Pembayaran', 'Total Tagihan'], W = heads.length, baris = [], gabung = [];
+    const judul = (t, g) => { const r = [{ v: t, s: g }]; while (r.length < W) r.push(null); baris.push(r); gabung.push('A' + baris.length + ':F' + baris.length); };
+    judul('Lampiran Transfer Iuran Desa BPJS Ketenagakerjaan', { b: true, sz: 14, rata: 'center' });
+    judul('PERIODE ' + T.title, { b: true, sz: 12, rata: 'center' });
+    judul('Kelompok: ' + T.kelompokNama, { rata: 'center' });
+    baris.push([]);
+    baris.push(heads.map(h => ({ v: h, s: xlGaya({ b: true, warna: 'FFFFFF', isi: XL_TRF, rata: 'center' }) })));
+    let no = 0, gtk = 0, gtot = 0;
+    const ang = (v, isi, b, rata) => ({ v: Math.round(+v || 0), s: xlGaya({ rata: rata || 'right', fmt: '#,##0', isi: isi, b: b }) });
+    ['PU', 'BPU'].forEach(j => {
+      const rows = [].concat.apply([], (T.groups || []).filter(g => g.jenis === j).map(g => g.rows));
+      if (!rows.length) return;
+      const t = [{ v: j === 'PU' ? 'PENERIMA UPAH (PU)' : 'BUKAN PENERIMA UPAH (BPU)', s: xlGaya({ b: true, isi: XL_GROUP }) }];
+      while (t.length < W) t.push({ v: '', s: xlGaya({ isi: XL_GROUP }) });
+      baris.push(t); gabung.push('A' + baris.length + ':F' + baris.length);
+      let tk = 0, tot = 0;
+      rows.forEach(r => {
+        const kb = r.kodeBayar || '', tkr = r.months[0].tk;
+        baris.push([{ v: ++no, s: xlGaya({ rata: 'center' }) }, { v: String(r.npp), s: xlGaya({ rata: 'center', fmt: '@' }) }, { v: r.nama, s: xlGaya() }, ang(tkr, '', false, 'center'),
+          { v: kb || 'BELUM DIISI', s: xlGaya({ rata: 'center', fmt: '@', warna: kb ? '' : 'B3261E', b: !kb }) }, ang(r.total)]);
+        tk += tkr; tot += r.total;
+      });
+      baris.push([{ v: '', s: xlGaya({ isi: XL_SUB }) }, { v: '', s: xlGaya({ isi: XL_SUB }) }, { v: 'Subtotal ' + j, s: xlGaya({ b: true, isi: XL_SUB }) }, ang(tk, XL_SUB, true, 'center'), { v: '', s: xlGaya({ isi: XL_SUB }) }, ang(tot, XL_SUB, true)]);
+      gtk += tk; gtot += tot;
+    });
+    baris.push([{ v: '', s: xlGaya({ isi: XL_TOTAL }) }, { v: '', s: xlGaya({ isi: XL_TOTAL }) }, { v: 'TOTAL KESELURUHAN', s: xlGaya({ b: true, isi: XL_TOTAL }) }, ang(gtk, XL_TOTAL, true, 'center'), { v: '', s: xlGaya({ isi: XL_TOTAL }) }, ang(gtot, XL_TOTAL, true)]);
+    return { nama: 'Trf Bank Jatim', kolom: xlKolom([40, 100, 330, 90, 190, 120]), baris: baris, gabung: gabung, beku: 5 };
+  }
+
+  function lembarKeluarXl(T) {
+    const heads = ['No', 'NPP', 'Kelompok', 'Kecamatan', 'Desa', 'Nama Badan Usaha'], baris = [];
+    baris.push([{ v: 'NPP yang tidak ikut surat tagihan (ditagih satu per satu) · ' + T.title, s: { b: true, sz: 12 } }]);
+    baris.push([]);
+    baris.push(heads.map(h => ({ v: h, s: xlGaya({ b: true, warna: 'FFFFFF', isi: XL_HEAD, rata: 'center' }) })));
+    (T.dikeluarkan || []).forEach((n, i) => baris.push([{ v: i + 1, s: xlGaya({ rata: 'center' }) }, { v: String(n.npp), s: xlGaya({ rata: 'center', fmt: '@' }) },
+      { v: n.kelNama || n.kel, s: xlGaya() }, { v: n.kec, s: xlGaya() }, { v: n.desa, s: xlGaya() }, { v: n.nama, s: xlGaya() }]));
+    return { nama: 'Tidak ikut surat', kolom: xlKolom([40, 100, 150, 130, 150, 300]), baris: baris, beku: 3 };
+  }
+
+  /** Buku Excel tagihan: Tagihan (+ Trf Bank Jatim bila bulanan) (+ Tidak ikut surat). */
+  function bukuExcelTagihan(T) {
+    const L = [lembarTagihanXl(T)];
+    if (T.periode === 'Bulanan') L.push(lembarTrfXl(T));
+    if ((T.dikeluarkan || []).length) L.push(lembarKeluarXl(T));
+    return KitTulisXlsx.buat(L);
+  }
+  function unduhExcelTagihan(T) {
+    if (!T) return toast('Buat tagihan dulu.', 'err');
+    try {
+      const nama = T.fileName || ('Tagihan Iuran Desa (' + T.title + ').xlsx');
+      KitTulisXlsx.unduh(nama, bukuExcelTagihan(T));
+      toast('Excel diunduh: ' + nama);
+    } catch (e) { console.error(e); toast('Excel gagal dibuat: ' + (e && e.message ? e.message : e), 'err'); }
+  }
   // =====================================================================
   //  PESERTA
   // =====================================================================
