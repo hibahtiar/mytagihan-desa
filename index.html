@@ -3725,11 +3725,13 @@ async function pdfInflate(u8) {
 async function pdfAliranTeks(buf) {
   var u8 = new Uint8Array(buf), s = pdfLatin1(u8), out = [], re = /stream\r?\n/g, m;
   while ((m = re.exec(s))) {
+    if (s.slice(m.index - 3, m.index) === 'end') continue; // 4.3.1: "endstream" bukan awal aliran
     var awal = m.index + m[0].length;
     var kepala = s.slice(Math.max(0, s.lastIndexOf(' obj', m.index)), m.index);
     if (/\/Subtype\s*\/Image|\/DCTDecode|\/Type\s*\/XObject/.test(kepala)) continue;
     var ujung = s.indexOf('endstream', awal); if (ujung < 0) break;
-    var lm = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(kepala);
+    // 4.3.1: "/Length 13 0 R" (rujukan ke objek lain, nomor 2 digit) dulu terbaca 1 → isi halaman 2 dst. terbuang.
+    var lm = /\/Length\s+(\d+)(?![\d\s]*\d\s+R)/.exec(kepala);
     var data = u8.subarray(awal, lm && awal + +lm[1] <= ujung ? awal + +lm[1] : ujung);
     var filter = ((/\/Filter\s*(\[[^\]]*\]|\/\w+)/.exec(kepala) || [])[1] || '').match(/\/\w+/g) || [];
     try {
@@ -3886,19 +3888,39 @@ function pdfRingkasNpp(r) {
   var tarif = contoh ? Math.round(contoh.jkk / contoh.upah * 10000) / 100 : 0;
   if (r.bpu && !upah) w.push('Laporan BPU tanpa upah: iuran memakai acuan upah kelompok');
   var jht = p.reduce(function (s, x) { return s + x.jht; }, 0), jp = p.reduce(function (s, x) { return s + x.jp; }, 0);
-  var tot = p.reduce(function (s, x) { return s + x.jumlah; }, 0);
-  if (r.total && r.total.length && Math.abs(r.total[r.total.length - 1] - tot) > 1) w.push('Jumlah iuran tidak sama dengan baris JUMLAH: periksa apakah ada baris yang tidak terbaca');
+  var tot = p.reduce(function (s, x) { return s + x.jumlah; }, 0), cek = pdfCekJumlah(r, tot);
+  if (cek.pesan) w.push(cek.pesan);
   if (p.some(function (x) { return !x.lengkap; })) w.push('Ada baris dengan kolom iuran tidak lengkap');
-  return { program: jp > 0 ? '4P' : jht > 0 ? '3P' : '2P', upah: upah, tarifJKK: tarif, totalLaporan: Math.round(tot * 100) / 100, peringatan: w };
+  return { program: jp > 0 ? '4P' : jht > 0 ? '3P' : '2P', upah: upah, tarifJKK: tarif, totalLaporan: Math.round(tot * 100) / 100, peringatan: w,
+    cocokJumlah: cek.cocok, selisihBulat: cek.selisih };
+}
+/**
+ * 4.3.1: bandingkan peserta terbaca dengan baris JUMLAH. Total upah harus sama persis (baris yang terlewat selalu
+ * mengubah upah). Total iuran boleh beda sedikit karena sistem membulatkan per kolom (contoh: selisih Rp 1–2);
+ * batasnya Rp 5 atau Rp 0,50 per peserta, jauh di bawah iuran satu orang.
+ * Hasil: { cocok: true|false|null (tanpa baris JUMLAH), selisih: rupiah selisih pembulatan, pesan: peringatan }.
+ */
+function pdfCekJumlah(r, tot) {
+  var p = r.peserta, t = r.total;
+  if (!t || !t.length) return { cocok: null, selisih: 0, pesan: '' };
+  var tJ = t[t.length - 1], dJ = Math.abs(tJ - tot), batas = Math.max(5, p.length * 0.5);
+  if (t.length >= 7) {
+    var tU = t[t.length - 7], sU = p.reduce(function (s, x) { return s + (x.upah || 0); }, 0);
+    if (Math.abs(tU - sU) >= 1) return { cocok: false, selisih: 0, pesan: 'Jumlah upah tidak sama dengan baris JUMLAH (selisih Rp ' + Math.round(Math.abs(tU - sU)).toLocaleString('id-ID') + '): periksa apakah ada baris yang tidak terbaca' };
+  }
+  if (dJ > batas) return { cocok: false, selisih: 0, pesan: 'Jumlah iuran tidak sama dengan baris JUMLAH (selisih Rp ' + Math.round(dJ).toLocaleString('id-ID') + '): periksa apakah ada baris yang tidak terbaca' };
+  return { cocok: true, selisih: Math.round(dJ), pesan: '' };
 }
 /** File PDF → daftar NPP. Halaman dengan NPP sama digabung (laporan panjang). */
 async function bacaPdfUpah(buf) {
-  var aliran = await pdfAliranTeks(buf), per = {}, urut = [];
+  var aliran = await pdfAliranTeks(buf), per = {}, urut = [], ke = 0;
   aliran.forEach(function (isi) {
     var pot = pdfPotongan(isi), h = pdfHalamanUpah(pot) || pdfHalamanWadah(pot);
     if (!h || !h.npp) return;
-    if (!per[h.npp]) { per[h.npp] = { npp: h.npp, namaBU: h.namaBU, blth: h.blth, peserta: [], total: null, bpu: !!h.bpu }; urut.push(h.npp); }
+    ke++;
+    if (!per[h.npp]) { per[h.npp] = { npp: h.npp, namaBU: h.namaBU, blth: h.blth, peserta: [], total: null, bpu: !!h.bpu, halaman: [] }; urut.push(h.npp); }
     var t = per[h.npp];
+    t.halaman.push({ ke: ke, peserta: h.peserta.length }); // 4.3.1: ringkasan per halaman di Impor massal
     t.peserta = t.peserta.concat(h.peserta);
     if (h.total) t.total = h.total;
     if (!t.namaBU) t.namaBU = h.namaBU;
@@ -4487,7 +4509,7 @@ var KitTulisXlsx = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.3.0'; // 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.3.1'; // 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -7074,6 +7096,14 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     return ['ok', 'Siap'];
   }
   function siapIm(it) { return statusIm(it)[0] === 'ok'; }
+  /** 4.3.1: jumlah peserta per halaman PDF + hasil cocok dengan baris JUMLAH laporan. */
+  function teksHalaman(it) {
+    const h = it.halaman || [];
+    if (!h.length) return '';
+    const cocok = it.cocokJumlah === true ? ' · <span style="color:var(--ok)">cocok dengan baris JUMLAH' + (it.selisihBulat ? ' (beda Rp ' + num(it.selisihBulat) + ' karena pembulatan sistem, wajar)' : '') + '</span>'
+      : it.cocokJumlah === false ? ' · <span style="color:var(--danger)">tidak cocok dengan baris JUMLAH</span>' : '';
+    return '<div class="small im-hal" style="margin-top:4px">' + (h.length > 1 ? h.length + ' halaman: ' : '') + h.map(x => 'hal ' + x.ke + ' · ' + x.peserta + ' TK').join(', ') + cocok + '</div>';
+  }
   async function periksaIm(v) {
     const D = IM();
     if (!D.items.length) return gambarIm(v);
@@ -7142,7 +7172,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       return '<div class="card pad im-k im-' + (st || 'cek') + '">' +
         '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><b>' + esc(it.namaBU || '(tanpa nama)') + '</b><div class="small muted">NPP ' + esc(it.npp) + ' · ' + it.peserta.length + ' TK · ' + esc(it.program) + ' · upah ' + rp(it.upah) + (it.tarifJKK ? ' · JKK ' + String(it.tarifJKK).replace('.', ',') + '%' : '') + (it.blth ? ' · ' + esc(blnID(it.blth)) : '') + ' · ' + esc(it.file) + '</div></div>' +
         '<button class="icon-btn" data-hapus="' + i + '" aria-label="Keluarkan dari impor" style="color:var(--muted)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-        lok + pilihan +
+        teksHalaman(it) + lok + pilihan +
         '<div class="chips" style="margin-top:8px">' + (a.nppBaru ? '<span class="b pu">NPP baru</span>' : '') + chip(a.baru.length, '+' + a.baru.length + ' baru', 'ok') + chip(a.sama, a.sama + ' sudah ada') +
           chip(a.hilang.length && it.mode !== 'tambah', a.hilang.length + (it.mode === 'ganti' ? ' dinonaktifkan' : ' tidak ada di laporan'), 'err') + chip(a.namaBeda.length && it.mode !== 'tambah', a.namaBeda.length + ' nama berbeda', 'warn') +
           chip(a.lainNpp.length, a.lainNpp.length + ' aktif di NPP lain', 'warn') + (a.iuran ? '<span class="b">' + rp(a.iuran) + '/orang</span>' : '') + '</div>' +
