@@ -3814,8 +3814,8 @@ function pdfNilaiLabel(pot, label) {
     .sort(function (a, b) { return a.x - b.x || a.n - b.n; }).map(function (p) { return p.s; }).join('').replace(/^\s*:\s*/, '').trim();
 }
 /** Satu halaman → {npp, namaBU, blth, peserta[], total} atau null bila bukan Daftar Upah TK. */
-function pdfHalamanUpah(pot) {
-  if (!pot.some(function (p) { return /DAFTAR UPAH TENAGA KERJA/i.test(p.s); })) return null;
+function pdfHalamanUpah(pot, lanjutan) {
+  if (!lanjutan && !pot.some(function (p) { return /DAFTAR UPAH TENAGA KERJA/i.test(p.s); })) return null;
   var npp = (/(\d{5,12})/.exec(pdfNilaiLabel(pot, 'NPP - Div')) || [])[1] || '';
   var namaBU = pdfNilaiLabel(pot, 'Nama Pemberi Kerja/Badan Usaha');
   var blth = pdfBlth(pdfNilaiLabel(pot, 'BLTH MUTASI :') || pdfNilaiLabel(pot, 'BLTH MUTASI'));
@@ -3851,18 +3851,32 @@ function pdfHalamanUpah(pot) {
   return { npp: npp, namaBU: namaBU, blth: blth, peserta: peserta, total: total };
 }
 /** Laporan BPU "RINCIAN TENAGA KERJA AKTIF PER WADAH" (Pekerja Rentan): NPW, nama wadah, tanda program, tgl kepesertaan. */
-function pdfHalamanWadah(pot) {
-  if (!pot.some(function (p) { return /RINCIAN TENAGA KERJA AKTIF PER WADAH/i.test(p.s); })) return null;
+/**
+ * Laporan "Rincian Tenaga Kerja Aktif per Wadah" (Pekerja Rentan / BPU): NPW sebagai NPP, kolom NO · NIK · KPJ · NAMA ·
+ * TGL LAHIR · NO HANDPHONE · PROGRAM JHT/JKK/JKM (0/1) · JENIS PEKERJAAN · TGL KEPESERTAAN · TGL BERAKHIR · MASA GRACE,
+ * baris TOTAL (jumlah JHT, JKK, JKM) di halaman terakhir. 4.3.2: kolom JKK/JKM dibaca, baris TOTAL dipakai untuk cek,
+ * halaman lanjutan tanpa kepala (lanjutan = true) tetap dibaca.
+ */
+function pdfHalamanWadah(pot, lanjutan) {
+  if (!lanjutan && !pot.some(function (p) { return /RINCIAN TENAGA KERJA AKTIF PER WADAH/i.test(p.s); })) return null;
   var npp = (/(\d{5,12})/.exec(pdfNilaiLabel(pot, 'NPW')) || [])[1] || '';
   var namaBU = pdfNilaiLabel(pot, 'Nama Wadah');
   var periode = pot.filter(function (p) { return /^\d{2}-\d{2}-\d{4}$/.test(p.s.trim()); }).map(function (p) { return p.s.trim(); })[0] || '';
   var blth = periode ? periode.slice(6, 10) + '-' + periode.slice(3, 5) : '';
-  var hJht = pot.filter(function (p) { return p.s.trim() === 'JHT'; })[0];
+  var kolom = function (n) { return pot.filter(function (p) { return p.s.trim() === n; })[0]; };
+  var hJht = kolom('JHT'), hJkk = kolom('JKK'), hJkm = kolom('JKM'), totalWadah = null;
+  var bendera = function (r, h, cadangan) { var f = h ? r.filter(function (p) { return /^\s*[01]\s*$/.test(p.s) && Math.abs(p.x - h.x) < 20; })[0] : cadangan; return f ? (f.s.trim() === '1' ? 1 : 0) : 1; };
   var baris = {};
   pot.forEach(function (p) { var k = Math.round(p.y * 2) / 2; (baris[k] = baris[k] || []).push(p); });
   var peserta = [];
   Object.keys(baris).map(Number).sort(function (a, b) { return b - a; }).forEach(function (y) {
     var r = baris[y].sort(function (a, b) { return a.x - b.x; });
+    if (r.some(function (p) { return /^\s*TOTAL\s*$/i.test(p.s); })) {
+      var angka = r.filter(function (p) { return /^\s*\d+\s*$/.test(p.s); });
+      var dekat = function (h, i) { var f = h ? angka.filter(function (p) { return Math.abs(p.x - h.x) < 20; })[0] : angka[i]; return f ? Number(f.s.trim()) : null; };
+      totalWadah = { jht: dekat(hJht, 0), jkk: dekat(hJkk, 1), jkm: dekat(hJkm, 2) };
+      return;
+    }
     var nikP = r.filter(function (p) { return /^\s*\d{16}\s*$/.test(p.s); })[0];
     if (!nikP) return;
     var kpj = r.filter(function (p) { return /^\s*\d{9,12}\s*$/.test(p.s) && p.x > nikP.x; })[0];
@@ -3873,9 +3887,9 @@ function pdfHalamanWadah(pot) {
     var flag = r.filter(function (p) { return /^\s*[01]\s*$/.test(p.s) && p.x > (lahir || nikP).x; });
     var jht = hJht ? flag.filter(function (p) { return Math.abs(p.x - hJht.x) < 20; })[0] : flag[0];
     peserta.push({ nik: nikP.s.trim(), nama: nama, keps: tabelBlth((tgl[0] || '').replace(/^(\d{2})-([A-Z]{3})-(\d{2})$/i, '$2-$3')), upah: 0, rapel: 0,
-      jht: jht && jht.s.trim() === '1' ? 1 : 0, jkm: 1, jkk: 1, jp: 0, jumlah: 0, lengkap: true, berakhir: tgl[1] || '' });
+      jht: jht && jht.s.trim() === '1' ? 1 : 0, jkm: bendera(r, hJkm, flag[2]), jkk: bendera(r, hJkk, flag[1]), jp: 0, jumlah: 0, lengkap: true, berakhir: tgl[1] || '' });
   });
-  return { npp: npp, namaBU: namaBU, blth: blth, peserta: peserta, total: null, bpu: true };
+  return { npp: npp, namaBU: namaBU, blth: blth, peserta: peserta, total: null, totalWadah: totalWadah, bpu: true };
 }
 function pdfModus(a) { var c = {}, b = null; a.forEach(function (v) { c[v] = (c[v] || 0) + 1; if (b === null || c[v] > c[b]) b = v; }); return b === null ? 0 : Number(b); }
 /** Ringkas peserta satu NPP → program, upah (yang terbanyak), tarif JKK, peringatan. */
@@ -3886,9 +3900,10 @@ function pdfRingkasNpp(r) {
   if (beda) w.push(beda + ' peserta dengan upah berbeda di laporan; acuan memakai upah terbanyak');
   var contoh = upah ? p.filter(function (x) { return x.upah === upah && x.jkk > 0; })[0] : null;
   var tarif = contoh ? Math.round(contoh.jkk / contoh.upah * 10000) / 100 : 0;
-  if (r.bpu && !upah) w.push('Laporan BPU tanpa upah: iuran memakai acuan upah kelompok');
+  // 4.3.2: laporan BPU (per wadah) tanpa upah → iuran memakai acuan upah kelompok; ditampilkan di kartu, bukan peringatan
   var jht = p.reduce(function (s, x) { return s + x.jht; }, 0), jp = p.reduce(function (s, x) { return s + x.jp; }, 0);
-  var tot = p.reduce(function (s, x) { return s + x.jumlah; }, 0), cek = pdfCekJumlah(r, tot);
+  if (r.bpu && jht > 0 && jht < p.length) w.push('Program campuran: ' + jht + ' dari ' + p.length + ' peserta ikut JHT (NPP dicatat 3P) — periksa sebelum menyimpan');
+  var tot = p.reduce(function (s, x) { return s + x.jumlah; }, 0), cek = r.bpu ? pdfCekWadah(r) : pdfCekJumlah(r, tot);
   if (cek.pesan) w.push(cek.pesan);
   if (p.some(function (x) { return !x.lengkap; })) w.push('Ada baris dengan kolom iuran tidak lengkap');
   return { program: jp > 0 ? '4P' : jht > 0 ? '3P' : '2P', upah: upah, tarifJKK: tarif, totalLaporan: Math.round(tot * 100) / 100, peringatan: w,
@@ -3900,6 +3915,15 @@ function pdfRingkasNpp(r) {
  * batasnya Rp 5 atau Rp 0,50 per peserta, jauh di bawah iuran satu orang.
  * Hasil: { cocok: true|false|null (tanpa baris JUMLAH), selisih: rupiah selisih pembulatan, pesan: peringatan }.
  */
+/** 4.3.2: laporan per wadah — jumlah peserta & bendera JHT/JKK/JKM terbaca dibanding baris TOTAL. */
+function pdfCekWadah(r) {
+  var p = r.peserta, t = r.totalWadah;
+  if (!t || t.jkk == null) return { cocok: null, selisih: 0, pesan: '' };
+  var jumlah = function (k) { return p.reduce(function (s, x) { return s + (x[k] ? 1 : 0); }, 0); };
+  var beda = (t.jkk !== jumlah('jkk')) || (t.jkm != null && t.jkm !== jumlah('jkm')) || (t.jht != null && t.jht !== jumlah('jht'));
+  if (beda) return { cocok: false, selisih: 0, pesan: 'Jumlah peserta tidak sama dengan baris TOTAL (laporan ' + Math.max(t.jkk, t.jkm || 0) + ', terbaca ' + p.length + '): periksa apakah ada halaman atau baris yang tidak terbaca' };
+  return { cocok: true, selisih: 0, pesan: '' };
+}
 function pdfCekJumlah(r, tot) {
   var p = r.peserta, t = r.total;
   if (!t || !t.length) return { cocok: null, selisih: 0, pesan: '' };
@@ -3913,16 +3937,21 @@ function pdfCekJumlah(r, tot) {
 }
 /** File PDF → daftar NPP. Halaman dengan NPP sama digabung (laporan panjang). */
 async function bacaPdfUpah(buf) {
-  var aliran = await pdfAliranTeks(buf), per = {}, urut = [], ke = 0;
+  var aliran = await pdfAliranTeks(buf), per = {}, urut = [], ke = 0, akhir = null;
   aliran.forEach(function (isi) {
     var pot = pdfPotongan(isi), h = pdfHalamanUpah(pot) || pdfHalamanWadah(pot);
+    // 4.3.2: halaman 2 dst. tanpa judul / tanpa NPP-NPW (hanya lanjutan tabel) → milik NPP halaman sebelumnya
+    if (!h && akhir) h = akhir.bpu ? pdfHalamanWadah(pot, true) : pdfHalamanUpah(pot, true);
+    if (h && !h.npp && akhir && (h.peserta.length || h.total || h.totalWadah) && !!h.bpu === akhir.bpu) h.npp = akhir.npp;
     if (!h || !h.npp) return;
     ke++;
-    if (!per[h.npp]) { per[h.npp] = { npp: h.npp, namaBU: h.namaBU, blth: h.blth, peserta: [], total: null, bpu: !!h.bpu, halaman: [] }; urut.push(h.npp); }
+    if (!per[h.npp]) { per[h.npp] = { npp: h.npp, namaBU: h.namaBU, blth: h.blth, peserta: [], total: null, totalWadah: null, bpu: !!h.bpu, halaman: [] }; urut.push(h.npp); }
     var t = per[h.npp];
+    akhir = { npp: h.npp, bpu: !!h.bpu };
     t.halaman.push({ ke: ke, peserta: h.peserta.length }); // 4.3.1: ringkasan per halaman di Impor massal
     t.peserta = t.peserta.concat(h.peserta);
     if (h.total) t.total = h.total;
+    if (h.totalWadah) t.totalWadah = h.totalWadah;
     if (!t.namaBU) t.namaBU = h.namaBU;
     if (!t.blth) t.blth = h.blth;
   });
@@ -4509,7 +4538,7 @@ var KitTulisXlsx = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.3.1'; // 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.3.2'; // 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -7078,7 +7107,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   }
 
   // =====================================================================
-  //  IMPOR MASSAL PER NPP (laporan "Daftar Upah Tenaga Kerja" dari sistem)
+  //  IMPOR MASSAL PER NPP (laporan "Daftar Upah Tenaga Kerja" (PU) atau "Rincian Tenaga Kerja Aktif per Wadah" (Pekerja Rentan / BPU) dari sistem)
   // =====================================================================
   const IM = () => (S.imnpp = S.imnpp || { items: [], file: [] });
   function bayangan(it) { // yang dikirim ke mesin
@@ -7100,8 +7129,9 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   function teksHalaman(it) {
     const h = it.halaman || [];
     if (!h.length) return '';
-    const cocok = it.cocokJumlah === true ? ' · <span style="color:var(--ok)">cocok dengan baris JUMLAH' + (it.selisihBulat ? ' (beda Rp ' + num(it.selisihBulat) + ' karena pembulatan sistem, wajar)' : '') + '</span>'
-      : it.cocokJumlah === false ? ' · <span style="color:var(--danger)">tidak cocok dengan baris JUMLAH</span>' : '';
+    const baris = it.bpu ? 'TOTAL' : 'JUMLAH'; // 4.3.2: laporan per wadah memakai baris TOTAL (jumlah peserta per program)
+    const cocok = it.cocokJumlah === true ? ' · <span style="color:var(--ok)">cocok dengan baris ' + baris + (it.selisihBulat ? ' (beda Rp ' + num(it.selisihBulat) + ' karena pembulatan sistem, wajar)' : '') + '</span>'
+      : it.cocokJumlah === false ? ' · <span style="color:var(--danger)">tidak cocok dengan baris ' + baris + '</span>' : '';
     return '<div class="small im-hal" style="margin-top:4px">' + (h.length > 1 ? h.length + ' halaman: ' : '') + h.map(x => 'hal ' + x.ke + ' · ' + x.peserta + ' TK').join(', ') + cocok + '</div>';
   }
   async function periksaIm(v) {
@@ -7114,11 +7144,11 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     gambarIm(v);
   }
   async function vImporNpp(v) {
-    setTitle('Impor massal per NPP', 'Laporan "Daftar Upah Tenaga Kerja" dari sistem');
+    setTitle('Impor massal per NPP', 'Daftar Upah TK (PU) atau Rincian TK per Wadah (Pekerja Rentan)');
     const D = IM();
     v.innerHTML =
       acc('Pilih laporan', 'PDF per NPP · bisa banyak sekaligus',
-        '<p class="small" style="margin:0">Unduh laporan <b>Daftar Upah Tenaga Kerja</b> tiap NPP dari sistem dalam bentuk <b>PDF</b> (NIK lengkap 16 digit), lalu pilih semua file sekaligus. Unduhan Excel/CSV sistem memotong 4 digit terakhir NIK, jadi baris seperti itu ditolak.</p>' +
+        '<p class="small" style="margin:0">Unduh dari sistem dalam bentuk <b>PDF</b>: <b>Daftar Upah Tenaga Kerja</b> tiap NPP, atau <b>Rincian Tenaga Kerja Aktif per Wadah</b> untuk Pekerja Rentan (NPW). Semua halaman dibaca. Pilih semua file sekaligus. Unduhan Excel/CSV sistem memotong 4 digit terakhir NIK, jadi baris seperti itu ditolak.</p>' +
         '<label class="btn p block" for="im-f">Pilih file PDF</label><input type="file" id="im-f" accept=".pdf,application/pdf,.xlsx,.csv" multiple hidden>' +
         '<p class="small muted" style="margin:0">NPP baru dibuat otomatis (kelompok & desa ditebak dari nama badan usaha). Untuk NPP yang sudah ada dan isinya berbeda, Anda memilih <b>Ganti</b> (samakan dengan laporan) atau <b>Tambah saja</b>. Semua perubahan satu kali simpan bisa dibatalkan di Riwayat.</p>',
         { open: !D.items.length }) +
@@ -7170,7 +7200,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
           (it.mode === 'ganti' && a.hilang.length ? '<div class="field" style="margin-top:8px"><label>Tanggal nonaktif untuk ' + a.hilang.length + ' peserta yang tidak ada di laporan</label><input type="date" data-f="tglNonaktif" data-i="' + i + '" value="' + esc(it.tglNonaktif) + '"><small>Tidak ditagih mulai bulan ' + esc(blnID(String(it.tglNonaktif).slice(0, 7))) + '. Bila bulan ini sudah dibayar, pilih tanggal di bulan berikutnya.</small></div>' : '')
         : '';
       return '<div class="card pad im-k im-' + (st || 'cek') + '">' +
-        '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><b>' + esc(it.namaBU || '(tanpa nama)') + '</b><div class="small muted">NPP ' + esc(it.npp) + ' · ' + it.peserta.length + ' TK · ' + esc(it.program) + ' · upah ' + rp(it.upah) + (it.tarifJKK ? ' · JKK ' + String(it.tarifJKK).replace('.', ',') + '%' : '') + (it.blth ? ' · ' + esc(blnID(it.blth)) : '') + ' · ' + esc(it.file) + '</div></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><b>' + esc(it.namaBU || '(tanpa nama)') + '</b><div class="small muted">' + (it.bpu ? 'NPW ' : 'NPP ') + esc(it.npp) + ' · ' + it.peserta.length + ' TK · ' + esc(it.program) + (it.bpu && !it.upah ? ' · BPU, iuran dari acuan upah kelompok' : ' · upah ' + rp(it.upah)) + (it.tarifJKK ? ' · JKK ' + String(it.tarifJKK).replace('.', ',') + '%' : '') + (it.blth ? ' · ' + esc(blnID(it.blth)) : '') + ' · ' + esc(it.file) + '</div></div>' +
         '<button class="icon-btn" data-hapus="' + i + '" aria-label="Keluarkan dari impor" style="color:var(--muted)"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
         teksHalaman(it) + lok + pilihan +
         '<div class="chips" style="margin-top:8px">' + (a.nppBaru ? '<span class="b pu">NPP baru</span>' : '') + chip(a.baru.length, '+' + a.baru.length + ' baru', 'ok') + chip(a.sama, a.sama + ' sudah ada') +
