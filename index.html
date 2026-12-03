@@ -1046,7 +1046,7 @@ function withLock_(fn) {
 
 /** Membaca semua data acuan sekali per permintaan. */
 function loadMaster_() {
-  const M = { kel: {}, kelList: [], npp: {}, nppByLoc: {}, acuan: [], ker: [], tarif: {}, set: settings_() };
+  const M = { kel: {}, kelList: [], npp: {}, nppByLoc: {}, acuan: [], acuanPeserta: {}, ker: [], tarif: {}, set: settings_() };
 
   const k = table_(SH.KEL, 'Kode');
   k.rows.forEach(r => {
@@ -1086,14 +1086,19 @@ function loadMaster_() {
   a.rows.forEach(r => {
     const o = a.obj(r);
     if (!o.ID) return;
-    M.acuan.push({
+    const ac = {
       id: norm_(o.ID), jenis: String(o.Jenis).trim(), tingkat: String(o.Tingkat).trim(), kode: norm_(o.Kode),
       nilai: o.Nilai === '' || o.Nilai === null ? null : num_(o.Nilai), mulai: ym_(o['Berlaku Mulai']) || '2000-01',
       oleh: String(o['Dicatat Oleh'] || ''), waktu: o.Waktu instanceof Date ? o.Waktu.toISOString() : String(o.Waktu || '')
-    });
+    };
+    // 2.6.4: upah khusus satu peserta (Tingkat "Peserta", Kode = ID peserta di Database) disimpan terpisah
+    if (ac.tingkat === 'Peserta') (M.acuanPeserta[ac.kode] = M.acuanPeserta[ac.kode] || []).push(ac);
+    else M.acuan.push(ac);
   });
   // Terbaru di belakang supaya pencarian "terakhir yang berlaku" mudah
-  M.acuan.sort((x, y) => x.mulai.localeCompare(y.mulai) || x.waktu.localeCompare(y.waktu));
+  const urutAcuan = (x, y) => x.mulai.localeCompare(y.mulai) || x.waktu.localeCompare(y.waktu);
+  M.acuan.sort(urutAcuan);
+  Object.keys(M.acuanPeserta).forEach(k => M.acuanPeserta[k].sort(urutAcuan));
 
   const kr = table_(SH.KER, 'ID');
   kr.rows.forEach(r => {
@@ -1140,7 +1145,15 @@ function nppOf_(M, p) {
 }
 
 /** Nilai acuan (Upah / Tarif JKK) yang berlaku untuk NPP pada bulan ym. */
-function acuanFor_(M, jenis, npp, kel, ym) {
+function acuanFor_(M, jenis, npp, kel, ym, pid) {
+  // 2.6.4: upah khusus peserta (dari laporan berupah berbeda) didahulukan; nilai kosong = ikut acuan NPP/kelompok
+  const L = pid && M.acuanPeserta && M.acuanPeserta[pid];
+  if (L) for (let i = L.length - 1; i >= 0; i--) {
+    const a = L[i];
+    if (a.jenis !== jenis || a.mulai > ym) continue;
+    if (a.nilai !== null && a.nilai !== undefined) return { nilai: a.nilai, sumber: 'Peserta' };
+    break;
+  }
   let nppVal, nppFound = false, kelVal = null;
   for (let i = M.acuan.length - 1; i >= 0; i--) {
     const a = M.acuan[i];
@@ -1171,7 +1184,7 @@ function iuranOrang_(M, p, ym) {
   const n = M.npp[npp];
   const g = M.kel[n.kel];
   if (!g) { out.error = 'Kelompok ' + n.kel + ' (NPP ' + npp + ') tidak dikenal'; return out; }
-  const up = acuanFor_(M, 'Upah', npp, n.kel, ym);
+  const up = acuanFor_(M, 'Upah', npp, n.kel, ym, p.id);
   if (up.nilai === null || up.nilai === undefined || up.nilai <= 0) { out.error = 'Acuan upah ' + g.nama + ' belum diisi'; return out; }
   const upah = up.nilai;
   const prog = komponenProgram_(n.program || g.programAwal);
@@ -1527,6 +1540,11 @@ function apiPesertaLokasi(f) {
     .filter(o => !f.kel || o.kel === f.kel);
 }
 
+/** 2.6.4: peserta p sudah berada di kelompok & lokasi d ({kel, kec, desa}) — artinya NPP yang sama. */
+function sekelompokLokasi_(M, p, d) {
+  return locKey_(kelOf_(p), p.kec, p.desa) === locKey_(d.kel, d.kec, tingkatKec_(M, d.kel) ? '' : d.desa);
+}
+
 function apiCekNik(nik) {
   nik = String(nik || '').trim();
   const M = loadMaster_();
@@ -1567,8 +1585,9 @@ function apiTambahPeserta(d) {
     lokasiSah_(M, d);
     const tgl = validYmd_(d.tanggal, 'Tanggal entry');
     const P = readPeserta_().list;
-    const dup = P.find(p => p.nik === nik && p.status === 'Aktif');
-    if (dup) throw new Error('NIK ' + nik + ' sudah AKTIF atas nama ' + dup.nama + ' (' + dup.desa + ').');
+    // 2.6.4: satu pekerja boleh aktif di beberapa NPP; yang ditolak hanya NIK yang sudah aktif di kelompok & lokasi (NPP) yang sama
+    const dup = P.find(p => p.nik === nik && p.status === 'Aktif' && sekelompokLokasi_(M, p, d));
+    if (dup) throw new Error('NIK ' + nik + ' sudah AKTIF di ' + M.kel[d.kel].nama + (d.desa ? ' ' + d.desa : ' Kec. ' + d.kec) + ' atas nama ' + dup.nama + '.');
     const npp = M.nppByLoc[locKey_(d.kel, d.kec, d.desa)] || '';
     const n = M.npp[npp] || {};
     const tx = new Tx('Tambah peserta', nama + ' (' + nik + ') · ' + M.kel[d.kel].nama + ' ' + (d.desa ? d.desa + ', ' : 'Kec. ') + d.kec);
@@ -1621,8 +1640,8 @@ function apiUbahPeserta(d) {
     const nik = String(d.nik || '').trim();
     validNik_(nik);
     if (nik !== norm_(cur.NIK).replace(/^'/, '')) {
-      const dup = readPeserta_().list.find(p => p.nik === nik && p.status === 'Aktif' && p.id !== d.id);
-      if (dup) throw new Error('NIK ' + nik + ' sudah dipakai ' + dup.nama + '.');
+      const dup = readPeserta_().list.find(p => p.nik === nik && p.status === 'Aktif' && p.id !== d.id && sekelompokLokasi_(M, p, d)); // 2.6.4
+      if (dup) throw new Error('NIK ' + nik + ' sudah dipakai ' + dup.nama + ' di kelompok & desa yang sama.');
     }
     if (!M.kel[d.kel]) throw new Error('Pilih kelompok.');
     lokasiSah_(M, d);
@@ -1682,7 +1701,7 @@ function apiDetailPeserta(id) {
   o.iuran = r.error ? { error: r.error } : {
     ym, upah: r.upah, tarifJKK: r.tarifJKK, jkk: r.jkk, jkm: r.jkm, jht: r.jht, jp: r.jp, bebasJP: r.bebasJP,
     normal: r.normal, potongan: r.potongan, net: r.net, ker: r.ker, program: r.program, jenis: r.jenis,
-    sumberUpah: acuanFor_(M, 'Upah', r.npp, (M.npp[r.npp] || {}).kel, ym).sumber
+    sumberUpah: acuanFor_(M, 'Upah', r.npp, (M.npp[r.npp] || {}).kel, ym, p.id).sumber
   };
   o.riwayat = riwayatKunci_(SH.DB, id, 10);
   return o;
@@ -1701,8 +1720,9 @@ function apiImporPeserta(d) {
     const M = loadMaster_();
     const W = wilayah_();
     const P = readPeserta_().list;
+    // 2.6.4: "sudah aktif" hanya bila NIK sudah aktif di kelompok & lokasi yang sama (pekerja boleh aktif di beberapa NPP)
     const aktifNik = {};
-    P.forEach(p => { if (p.status === 'Aktif') aktifNik[p.nik] = p; });
+    P.forEach(p => { if (p.status === 'Aktif') aktifNik[p.nik + '|' + locKey_(kelOf_(p), p.kec, p.desa)] = p; });
     const kelByName = {};
     M.kelList.forEach(g => { kelByName[g.nama.toLowerCase()] = g.kode; kelByName[g.kode.toLowerCase()] = g.kode; });
     const seen = {};
@@ -1729,7 +1749,8 @@ function apiImporPeserta(d) {
       if (!tgl) return err('Tanggal entry kosong/salah');
       const npp = M.nppByLoc[locKey_(kel, kec, desa)];
       if (!npp) return err('NPP ' + M.kel[kel].nama + (desa ? ' Desa ' + desa : ' Kecamatan ' + kec) + ' belum ada');
-      if (aktifNik[nik]) { sudah.push({ baris, nik, nama: r.nama, msg: 'Sudah aktif: ' + aktifNik[nik].nama + ' (' + aktifNik[nik].desa + ')' }); return; }
+      const sdh = aktifNik[nik + '|' + locKey_(kel, kec, desa)];
+      if (sdh) { sudah.push({ baris, nik, nama: r.nama, msg: 'Sudah aktif: ' + sdh.nama + ' (' + (sdh.desa || sdh.kec) + ')' }); return; }
       ok.push({ baris, nik, nama: toTitleCase(r.nama), kel, kec, desa, tgl, npp, bebasJP: ym_(r.bebasJP) || '' });
     });
     const res = { siap: ok.length, errors, sudah, contoh: ok.slice(0, 5).map(o => ({ baris: o.baris, nama: o.nama, kel: M.kel[o.kel].nama, desa: o.desa, npp: o.npp })) };
@@ -3092,7 +3113,7 @@ function apiDasbor() {
 
 /* === mesin: Impor.gs (sama dengan spreadsheet) === */
 /**
- * MyTagihan Desa — Impor.gs (2.2)
+ * MyTagihan Desa — Impor.gs (2.2 · 2.6.4: upah khusus peserta dari laporan; peserta yang aktif di NPP lain tetap dicatat)
  * Impor massal per NPP dari laporan sistem "Daftar Upah Tenaga Kerja" (PDF, NIK lengkap) atau Excel/CSV.
  * Satu NPP = satu kelompok di satu desa. Untuk tiap NPP:
  *  - NPP baru dibuat otomatis (kelompok & desa ditebak dari nama badan usaha, bisa dikoreksi),
@@ -3164,7 +3185,7 @@ function apiImporNpp(d) {
     P.forEach(p => { if (p.status === 'Aktif') aktifNik[p.nik] = p; });
     const lokasiDipakai = {};
     const hasil = (d.items || []).map(x => analisaNpp_(M, W, P, aktifNik, lokasiDipakai, x));
-    const siap = hasil.filter(h => !h.errors.length && (h.baru.length || h.hilang.length || h.namaBeda.length || h.perubahan.length || h.nppBaru));
+    const siap = hasil.filter(h => !h.errors.length && (h.baru.length || h.hilang.length || h.namaBeda.length || h.perubahan.length || h.nppBaru || (h.upahKhusus || []).length));
     const ringkas = {
       items: hasil.map(h => { const o = Object.assign({}, h); delete o._x; return o; }),
       siap: siap.length,
@@ -3244,6 +3265,11 @@ function analisaNpp_(M, W, P, aktifNik, lokasiDipakai, x) {
   }
 
   // Peserta
+  // 2.6.4: upah tiap peserta mengikuti laporan. Acuan NPP = upah terbanyak; peserta yang upahnya beda dicatat sebagai
+  // "upah khusus peserta" (acuan Tingkat Peserta). Peserta lama hanya disamakan pada mode Ganti.
+  const uNppEf = ubahNpp && upah > 0 ? upah : acuanFor_(M, 'Upah', npp, x.kel, h.mulai).nilai;
+  h.upahKhusus = [];
+  const upahSah = (u, nama) => { try { validAcuan_(M, x.kel, 'Upah', u); return true; } catch (e) { h.warnings.push('Upah ' + nama + ' Rp' + ribuan_(u) + ' tidak dipakai (' + e.message.replace(/\.$/, '') + '): ikut acuan NPP'); return false; } };
   const dalamNpp = P.filter(p => p.status === 'Aktif' && nppOf_(M, p) === npp);
   const byNik = {}; dalamNpp.forEach(p => { byNik[p.nik] = p; });
   const lihat = {};
@@ -3254,23 +3280,33 @@ function analisaNpp_(M, W, P, aktifNik, lokasiDipakai, x) {
     if (/0000$/.test(nik) && x.dariTabel) { h.warnings.push('Baris ' + (i + 1) + ' (' + nama + '): NIK berakhiran 0000, kemungkinan terpotong Excel. Pakai PDF dari sistem.'); return; }
     if (lihat[nik]) { h.warnings.push('NIK ' + nik + ' ganda di laporan'); return; }
     lihat[nik] = 1;
+    const pu = Math.round(num_(p.upah));
     if (byNik[nik]) {
       h.sama++;
       if (nama && byNik[nik].nama.toLowerCase() !== nama.toLowerCase()) h.namaBeda.push({ id: byNik[nik].id, nik, lama: byNik[nik].nama, baru: nama });
+      if (h.mode === 'ganti' && pu > 0) {
+        const kini = acuanFor_(M, 'Upah', npp, x.kel, h.mulai, byNik[nik].id), lamaKhusus = kini.sumber === 'Peserta' ? kini.nilai : null;
+        const target = pu === uNppEf ? null : (upahSah(pu, nama || byNik[nik].nama) ? pu : null);
+        if (target !== lamaKhusus) h.upahKhusus.push({ id: byNik[nik].id, nik, nama: byNik[nik].nama, nilai: target, lama: lamaKhusus, mulai: h.mulai });
+      }
       return;
     }
+    // 2.6.4: sudah aktif di NPP lain → tetap dicatat di NPP ini (pekerja boleh aktif di beberapa NPP); hanya diberi tahu
     const lainP = aktifNik[nik];
-    if (lainP) { h.lainNpp.push({ nik, nama, ket: lainP.nama + ' · ' + (M.kel[kelOf_(lainP)] || {}).nama + ' ' + lainP.desa + ' (NPP ' + (nppOf_(M, lainP) || '-') + ')' }); return; }
+    if (lainP) h.lainNpp.push({ nik, nama, ket: lainP.nama + ' · ' + (M.kel[kelOf_(lainP)] || {}).nama + ' ' + (lainP.desa || lainP.kec) + ' (NPP ' + (nppOf_(M, lainP) || '-') + ')' });
     const keps = /^\d{4}-\d{2}$/.test(p.keps) ? p.keps : (x.blth || nowYm_());
-    h.baru.push({ nik, nama, tgl: keps + '-01' });
+    const o = { nik, nama, tgl: keps + '-01' };
+    if (pu > 0 && pu !== uNppEf && upahSah(pu, nama)) { o.upah = pu; h.upahKhusus.push({ id: '', nik, nama, nilai: pu, lama: null, mulai: keps, baru: true }); }
+    h.baru.push(o);
   });
   if (h.mode === 'ganti') h.hilang = dalamNpp.filter(p => !lihat[p.nik]).map(p => ({ id: p.id, nik: p.nik, nama: p.nama }));
   else h.namaBeda = [];
   if (h.mode === 'ganti' && h.hilang.length) {
     try { validYmd_(x.tglNonaktif, 'Tanggal nonaktif'); } catch (e) { err(e.message); }
   }
+  h.upahNpp = uNppEf || 0;
   // Perkiraan iuran per orang (bulan laporan) dengan acuan baru
-  const uEf = ubahNpp && upah > 0 ? upah : acuanFor_(M, 'Upah', npp, x.kel, h.mulai).nilai;
+  const uEf = uNppEf;
   const tEf = ubahNpp && tarif >= 0.1 && tarif <= 2 ? tarif : acuanFor_(M, 'Tarif JKK', npp, x.kel, h.mulai).nilai;
   if (uEf > 0) {
     const u = uEf;
@@ -3296,9 +3332,10 @@ function terapkanNpp_(tx, M, h) {
     tx.insertMany(SH.ACU, h.acuan.map(a => ({ ID: uuid_(), Jenis: a.jenis, Tingkat: 'NPP', Kode: h.npp, Nilai: a.nilai, 'Berlaku Mulai': h.mulai, 'Dicatat Oleh': currentUser_(), Waktu: new Date() })), { 'Kode': '@', 'Berlaku Mulai': '@' });
   }
   const namaBuDb = h.nppBaru ? nama : M.npp[h.npp].nama;
+  h.baru.forEach(o => { o.id = uuid_(); });
   if (h.baru.length) {
     tx.insertMany(SH.DB, h.baru.map(o => ({
-      'ID': uuid_(), 'Status': 'Aktif', 'NIK': o.nik, 'Nama Lengkap': o.nama, 'Aparat/BPD': legacyAparat_(M, x.kel), 'Kelompok': x.kel,
+      'ID': o.id, 'Status': 'Aktif', 'NIK': o.nik, 'Nama Lengkap': o.nama, 'Aparat/BPD': legacyAparat_(M, x.kel), 'Kelompok': x.kel,
       'Kecamatan': h.kec, 'Desa': h.desa, 'Tanggal Entry': dmy_(parseDate(o.tgl)), 'Keterangan': '', 'Jenis Program': h.program,
       'NPP': h.npp, 'Nama Badan Usaha': namaBuDb, 'Bebas JP Mulai': '', 'Ket. Bebas JP': ''
     })), { 'NIK': '@', 'NPP': '@', 'Tanggal Entry': '@', 'Bebas JP Mulai': '@' });
@@ -3312,6 +3349,12 @@ function terapkanNpp_(tx, M, h) {
       tx.update(SH.DB, p.id, ch);
     });
     h.namaBeda.forEach(p => tx.update(SH.DB, p.id, { 'Nama Lengkap': p.baru }));
+  }
+  // 2.6.4: upah khusus peserta (baru: mulai bulan kepesertaan; lama + Ganti: mulai bulan laporan; kosong = ikut acuan NPP)
+  const khusus = h.baru.filter(o => o.upah > 0).map(o => ({ kode: o.id, nilai: o.upah, mulai: o.tgl.slice(0, 7) }))
+    .concat(h.mode === 'ganti' ? h.upahKhusus.filter(u => !u.baru && u.id).map(u => ({ kode: u.id, nilai: u.nilai === null ? '' : u.nilai, mulai: u.mulai })) : []);
+  if (khusus.length) {
+    tx.insertMany(SH.ACU, khusus.map(u => ({ ID: uuid_(), Jenis: 'Upah', Tingkat: 'Peserta', Kode: u.kode, Nilai: u.nilai, 'Berlaku Mulai': u.mulai, 'Dicatat Oleh': currentUser_(), Waktu: new Date() })), { 'Kode': '@', 'Berlaku Mulai': '@' });
   }
   if (!h.nppBaru && M.npp[h.npp].program !== h.program) syncDbNpp_(tx, h.npp, namaBuDb, h.program);
 }
@@ -3896,8 +3939,7 @@ function pdfModus(a) { var c = {}, b = null; a.forEach(function (v) { c[v] = (c[
 function pdfRingkasNpp(r) {
   var p = r.peserta, w = [];
   var upah = pdfModus(p.map(function (x) { return x.upah; }).filter(function (v) { return v > 0; }));
-  var beda = p.filter(function (x) { return x.upah && x.upah !== upah; }).length;
-  if (beda) w.push(beda + ' peserta dengan upah berbeda di laporan; acuan memakai upah terbanyak');
+  // 4.3.3: peserta yang upahnya beda tidak lagi diberi peringatan — server mencatatnya sebagai upah khusus peserta (lihat Rincian)
   var contoh = upah ? p.filter(function (x) { return x.upah === upah && x.jkk > 0; })[0] : null;
   var tarif = contoh ? Math.round(contoh.jkk / contoh.upah * 10000) / 100 : 0;
   // 4.3.2: laporan BPU (per wadah) tanpa upah → iuran memakai acuan upah kelompok; ditampilkan di kartu, bukan peringatan
@@ -4538,7 +4580,7 @@ var KitTulisXlsx = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.3.2'; // 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.3.3'; // 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -5655,27 +5697,30 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const get = bindLokasi(el, 'm', showNpp);
     showNpp(get());
     const nik = $('#m-nik', el), note = $('#m-nik-n', el);
-    let blocked = false;
+    // 4.3.3: satu pekerja boleh aktif di beberapa NPP — hanya ditolak bila sudah aktif di kelompok & lokasi yang sama
+    let hitsNik = [];
+    const samaLokasi = (x, l) => x.status === 'Aktif' && x.kel === l.kel && x.kec === l.kec && (diKec(l.kel) || (x.desa || '') === (l.desa || ''));
     const cek = debounce(async val => {
       if (val.length !== 16) return;
       try {
         const hits = await api('cekNik', val);
         if (nik.value !== val) return;
-        const a = hits.find(x => x.status === 'Aktif');
-        blocked = !!a;
-        note.innerHTML = a ? '<div class="note err">NIK sudah <b>AKTIF</b>: ' + esc(a.nama) + ' · ' + esc(a.kelNama) + ' ' + esc(a.desa) + '</div>'
+        hitsNik = hits;
+        const aktif = hits.filter(x => x.status === 'Aktif'), l = get(), sama = aktif.find(x => samaLokasi(x, l));
+        note.innerHTML = sama ? '<div class="note err">NIK sudah <b>AKTIF</b> di kelompok & desa ini: ' + esc(sama.nama) + ' · ' + esc(sama.kelNama) + ' ' + esc(sama.desa || sama.kec) + '</div>'
+          : aktif.length ? '<div class="note info">Juga aktif di ' + aktif.map(a => esc(a.kelNama + ' ' + (a.desa || a.kec) + (a.npp ? ' (NPP ' + a.npp + ')' : ''))).join(', ') + '. Tetap bisa ditambahkan: pekerja boleh aktif di beberapa NPP.</div>'
           : hits.length ? '<div class="note info">Pernah terdaftar: ' + esc(hits[0].nama) + ', nonaktif sejak ' + tglID(hits[0].tgl) + '.</div>' : '<div class="note ok">NIK belum terdaftar.</div>';
-        if (!a && hits.length && !$('#m-nama', el).value) $('#m-nama', el).value = hits[0].nama;
+        if (hits.length && !$('#m-nama', el).value) $('#m-nama', el).value = (aktif[0] || hits[0]).nama;
       } catch (e) { /* opsional */ }
     }, 350);
-    nik.oninput = () => { nik.value = nik.value.replace(/\D/g, '').slice(0, 16); $('#m-cnt', el).textContent = nik.value.length + '/16'; note.innerHTML = ''; blocked = false; cek(nik.value); };
+    nik.oninput = () => { nik.value = nik.value.replace(/\D/g, '').slice(0, 16); $('#m-cnt', el).textContent = nik.value.length + '/16'; note.innerHTML = ''; hitsNik = []; cek(nik.value); };
     $('#m-save', el).onclick = async () => {
       const l = get();
       const d = { kel: l.kel, kec: l.kec, desa: l.desa, tanggal: $('#m-tgl', el).value, nik: nik.value, nama: $('#m-nama', el).value.trim() };
       if (!d.kel || !d.kec || (!d.desa && !diKec(d.kel))) return toast(diKec(d.kel) ? 'Pilih kecamatan.' : 'Pilih kelompok, kecamatan, dan desa.', 'err');
       if (!/^\d{16}$/.test(d.nik)) return toast('NIK harus 16 digit angka.', 'err');
       if (d.nama.length < 3) return toast('Nama lengkap wajib diisi.', 'err');
-      if (blocked) return toast('NIK ini masih aktif.', 'err');
+      if (hitsNik.some(x => x.nik === d.nik && samaLokasi(x, d))) return toast('NIK ini sudah aktif di kelompok & desa yang sama.', 'err');
       const ok = await confirmBox({ title: 'Simpan peserta baru?', body: '<dl class="kv"><dt>Nama</dt><dd>' + esc(d.nama) + '</dd><dt>NIK</dt><dd>' + esc(d.nik) + '</dd><dt>Kelompok</dt><dd>' + esc(kelNama(d.kel)) + '</dd><dt>Lokasi</dt><dd>' + (d.desa ? lokTeks(d) : 'Kecamatan ' + esc(d.kec)) + '</dd><dt>Tanggal entry</dt><dd>' + tglID(d.tanggal) + '</dd></dl>', ok: 'Simpan' });
       if (!ok) return;
       const r = await write('tambahPeserta', [d], 'Menyimpan peserta…');
@@ -6281,7 +6326,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     v.innerHTML = badges(o) +
       acc('Iuran per bulan', iu.error ? esc(iu.error) : rp(iu.net) + (iu.bebasJP ? ' · JP tidak ditagih' : '') + (iu.potongan ? ' · keringanan' : ''),
         iu.error ? '<div class="note warn">' + esc(iu.error) + '</div>' :
-          '<dl class="kv"><dt>Acuan upah (' + esc(iu.sumberUpah === 'NPP' ? 'khusus NPP' : 'kelompok') + ')</dt><dd>' + rp(iu.upah) + '</dd>' +
+          '<dl class="kv"><dt>Acuan upah (' + esc(iu.sumberUpah === 'Peserta' ? 'khusus peserta, sesuai laporan' : iu.sumberUpah === 'NPP' ? 'khusus NPP' : 'kelompok') + ')</dt><dd>' + rp(iu.upah) + '</dd>' +
           '<dt>JKK ' + String(iu.tarifJKK).replace('.', ',') + '%</dt><dd>' + rp(iu.jkk) + '</dd><dt>JKM</dt><dd>' + rp(iu.jkm) + '</dd>' +
           (iu.jht || /[34]P/.test(iu.program) ? '<dt>JHT</dt><dd>' + rp(iu.jht) + '</dd>' : '') +
           (/4P/.test(iu.program) ? '<dt>JP' + (iu.bebasJP ? ' (Bebas JP)' : '') + '</dt><dd>' + rp(iu.jp) + '</dd>' : '') +
@@ -7115,13 +7160,14 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       mode: it.ada ? (it.mode || 'ganti') : 'tambah', tglNonaktif: it.tglNonaktif, dariTabel: !!it.dariTabel,
       peserta: it.peserta.map(p => ({ nik: p.nik, nama: p.nama, keps: p.keps, upah: p.upah })) };
   }
-  function perluPilih(it) { const a = it.an; return it.ada && !it.mode && a && !a.errors.length && (a.hilang.length || a.namaBeda.length || a.perubahan.length); }
+  const upahLama = a => (a.upahKhusus || []).filter(u => !u.baru); // 4.3.3: upah khusus peserta yang sudah terdaftar (berubah hanya bila Ganti)
+  function perluPilih(it) { const a = it.an; return it.ada && !it.mode && a && !a.errors.length && (a.hilang.length || a.namaBeda.length || a.perubahan.length || upahLama(a).length); }
   function statusIm(it) {
     const a = it.an;
     if (!a) return ['', 'Memeriksa…'];
     if (a.errors.length) return ['err', a.errors[0]];
     if (perluPilih(it)) return ['warn', 'Ada perbedaan: pilih Ganti atau Tambah'];
-    if (!a.baru.length && !a.hilang.length && !(it.mode === 'ganti' && a.namaBeda.length) && !a.perubahan.length && !a.nppBaru) return ['', 'Sudah sama, tidak ada yang disimpan'];
+    if (!a.baru.length && !a.hilang.length && !(it.mode === 'ganti' && (a.namaBeda.length || upahLama(a).length)) && !a.perubahan.length && !a.nppBaru) return ['', 'Sudah sama, tidak ada yang disimpan'];
     return ['ok', 'Siap'];
   }
   function siapIm(it) { return statusIm(it)[0] === 'ok'; }
@@ -7187,7 +7233,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const kelOpt = K().map(k => ({ v: k.kode, t: k.nama }));
     const urut = D.items.map((it, i) => ({ it, i })).sort((a, b) => { const r = x => ({ err: 0, warn: 1, ok: 2, '': 3 })[statusIm(x.it)[0]]; return r(a) - r(b); });
     el.innerHTML = '<div class="sec">' + D.items.length + ' NPP dari ' + new Set(D.items.map(x => x.file)).size + ' file</div>' + urut.map(({ it, i }) => {
-      const a = it.an || { errors: [], warnings: [], baru: [], hilang: [], namaBeda: [], lainNpp: [], perubahan: [] };
+      const a = it.an || { errors: [], warnings: [], baru: [], hilang: [], namaBeda: [], lainNpp: [], perubahan: [], upahKhusus: [] };
+      const uk = (a.upahKhusus || []).filter(u => u.baru || it.mode !== 'tambah');
       const [st, teks] = statusIm(it);
       const daftar = (judul, arr, f) => arr.length ? '<div class="sec" style="margin:8px 0 2px">' + judul + ' (' + arr.length + ')</div><div class="small">' + arr.slice(0, 200).map(f).join('<br>') + (arr.length > 200 ? '<br>…' : '') + '</div>' : '';
       const chip = (n, t, c) => n ? '<span class="b ' + (c || '') + '">' + t + '</span>' : '';
@@ -7205,14 +7252,15 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
         teksHalaman(it) + lok + pilihan +
         '<div class="chips" style="margin-top:8px">' + (a.nppBaru ? '<span class="b pu">NPP baru</span>' : '') + chip(a.baru.length, '+' + a.baru.length + ' baru', 'ok') + chip(a.sama, a.sama + ' sudah ada') +
           chip(a.hilang.length && it.mode !== 'tambah', a.hilang.length + (it.mode === 'ganti' ? ' dinonaktifkan' : ' tidak ada di laporan'), 'err') + chip(a.namaBeda.length && it.mode !== 'tambah', a.namaBeda.length + ' nama berbeda', 'warn') +
-          chip(a.lainNpp.length, a.lainNpp.length + ' aktif di NPP lain', 'warn') + (a.iuran ? '<span class="b">' + rp(a.iuran) + '/orang</span>' : '') + '</div>' +
+          chip(a.lainNpp.length, a.lainNpp.length + ' juga aktif di NPP lain') + chip(uk.length, uk.length + ' upah khusus') + (a.iuran ? '<span class="b">' + rp(a.iuran) + '/orang' + (uk.length ? ' (acuan NPP)' : '') + '</span>' : '') + '</div>' +
         '<div class="note ' + (st === 'ok' ? 'ok' : st === 'err' ? 'err' : st === 'warn' ? 'warn' : 'info') + '" style="margin-top:8px">' + esc(teks) + '</div>' +
         ((it.peringatan || []).concat(a.warnings).length ? '<div class="small" style="color:var(--warn);margin-top:6px">' + (it.peringatan || []).concat(a.warnings).map(esc).join('<br>') + '</div>' : '') +
         '<details class="im-rinci"><summary class="small">Rincian</summary>' +
           daftar('Perubahan NPP', a.perubahan, esc) +
           daftar('Peserta baru', a.baru, p => esc(p.nama) + ' · ' + esc(p.nik) + ' · mulai ' + esc(blnID(p.tgl.slice(0, 7)))) +
           (it.mode !== 'tambah' ? daftar('Dinonaktifkan (tidak ada di laporan)', a.hilang, p => esc(p.nama) + ' · ' + esc(p.nik)) + daftar('Nama disamakan', a.namaBeda, p => esc(p.lama) + ' → ' + esc(p.baru)) : '') +
-          daftar('Dilewati: sudah aktif di NPP lain', a.lainNpp, p => esc(p.nama) + ' · ' + esc(p.nik) + ' — ' + esc(p.ket)) +
+          daftar('Upah khusus peserta (sesuai laporan)', uk, u => esc(u.nama) + ' · ' + (u.nilai === null ? 'ikut acuan NPP' + (u.lama ? ' (dulu ' + rp(u.lama) + ')' : '') : rp(u.nilai) + (u.lama ? ' (dulu ' + rp(u.lama) + ')' : '') + ' · acuan NPP ' + rp(a.upahNpp || 0)) + ' · mulai ' + esc(blnID(u.mulai))) +
+          daftar('Juga aktif di NPP lain (tetap dicatat di NPP ini)', a.lainNpp, p => esc(p.nama) + ' · ' + esc(p.nik) + ' — ' + esc(p.ket)) +
         '</details></div>';
     }).join('');
     const siap = D.items.filter(siapIm), pilih = D.items.filter(perluPilih).length;
