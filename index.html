@@ -3887,6 +3887,19 @@ function bacaTeksBerkas(buf) {
   return teks;
 }
 /** File impor (.xlsx / .csv) → grid. namaLembar: lembar yang diutamakan (mis. "Isi Data"). */
+/** 4.4.1 (3 Des 2026): SEMUA lembar sebuah file → [{ nama, rows }] (.xlsx, .xls lama lewat KitXls, .csv = satu lembar). Baris kosong dibuang. */
+async function bacaBerkasSemuaLembar(file) {
+  var nama = file.name || '', buf = await file.arrayBuffer(), isi = function (r) { return r.some(function (x) { return x !== '' && x !== null && x !== undefined; }); };
+  if (/\.(csv|txt)$/i.test(nama)) return [{ nama: 'CSV', rows: bacaCsv(bacaTeksBerkas(buf)).filter(isi) }];
+  if (/\.xls$/i.test(nama) && typeof KitXls !== 'undefined') {
+    var x = KitXls.bacaSemua(buf);
+    if (x.jenis === 'teks') return [{ nama: 'CSV', rows: bacaCsv(x.teks).filter(isi) }];
+    if (x.jenis !== 'xlsx') return x.lembar.map(function (l) { return { nama: l.nama, rows: l.grid.map(function (r) { return r || []; }).filter(isi) }; });
+  }
+  var semua = await bacaXlsx(buf, true);
+  return Object.keys(semua).map(function (k) { return { nama: k, rows: semua[k].filter(isi) }; });
+}
+
 async function bacaBerkasTabel(file, namaLembar) {
   var nama = file.name || '', buf = await file.arrayBuffer();
   if (/\.xls$/i.test(nama)) throw new Error('Format .xls lama belum didukung. Simpan sebagai .xlsx atau CSV.');
@@ -3898,6 +3911,322 @@ async function bacaBerkasTabel(file, namaLembar) {
   return (await bacaXlsx(buf)).filter(function (r) { return r.some(function (x) { return x !== ''; }); });
 }
 
+
+/* === kit/xls.js (LENSA Suite) === */
+/* =====================================================================
+ *  KitXls — pembaca file .xls untuk LENSA Suite (3C.1). ES5, tanpa pustaka luar, jalan di browser dan Node (uji).
+ *  File dibaca di perangkat saja; yang dikirim ke spreadsheet/Gudang tetap hanya laporan ringkas (bukan filenya).
+ *
+ *  Unduhan ".xls" dari sistem bisa berupa salah satu dari:
+ *   1. Excel 97–2003 biner (BIFF8; juga BIFF5) di dalam wadah OLE2  → dibaca langsung
+ *   2. Tabel HTML yang diberi nama .xls                            → dibaca (colspan/rowspan dijaga posisinya)
+ *   3. Excel 2003 XML (SpreadsheetML)                              → dibaca
+ *   4. Teks biasa (CSV/TSV) bernama .xls                           → { teks } untuk pengurai CSV yang sudah ada
+ *  Hasil: { jenis, grid } — grid sama bentuknya dengan pembaca .xlsx (sel teks; angka rapi; tanggal dd-mm-yyyy).
+ *  Sel gabungan: nilai hanya di sel kiri-atas (sama seperti .xlsx/CSV), sehingga posisi kolom sama.
+ * ===================================================================== */
+var KitXls = (function () {
+  var TGL_BAWAAN = { 14: 1, 15: 1, 16: 1, 17: 1, 22: 1, 27: 1, 30: 1, 36: 1, 50: 1, 57: 1 };
+
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function angkaRapi(n) {
+    if (!isFinite(n)) return String(n);
+    if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+    return String(Math.round(n * 1e6) / 1e6);
+  }
+  function tglSerial(v, d1904) {
+    var d = new Date(Date.UTC(d1904 ? 1904 : 1899, d1904 ? 0 : 11, d1904 ? 1 : 30) + Math.round(v) * 86400000);
+    return pad2(d.getUTCDate()) + '-' + pad2(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear();
+  }
+  function formatTanggal(kode) {
+    var b = String(kode || '').toLowerCase().replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+    return /[dy]/.test(b) || (/m/.test(b) && !/[hs]/.test(b) && /[\/\-\.]/.test(b));
+  }
+  function dekode(u8, cp) {
+    if (typeof TextDecoder !== 'undefined') {
+      var t = new TextDecoder(cp || 'utf-8').decode(u8);
+      if (!cp && t.indexOf('\uFFFD') >= 0) t = new TextDecoder('windows-1252').decode(u8);
+      return t;
+    }
+    var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return s;
+  }
+  function rapiGrid(grid) {
+    var out = [];
+    for (var r = 0; r < grid.length; r++) {
+      var b = grid[r] || [];
+      for (var c = 0; c < b.length; c++) if (b[c] === undefined || b[c] === null) b[c] = '';
+      while (b.length && b[b.length - 1] === '') b.pop();
+      out.push(b);
+    }
+    while (out.length && !out[out.length - 1].length) out.pop();
+    return out;
+  }
+
+  /* ---------------- wadah OLE2 (Compound File) ---------------- */
+  function bukaOle(u8) {
+    var dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    var u16 = function (o) { return dv.getUint16(o, true); }, u32 = function (o) { return dv.getUint32(o, true); };
+    var ss = 1 << u16(0x1E), mss = 1 << u16(0x20), cutoff = u32(0x38);
+    var ofs = function (n) { return (n + 1) * ss; };
+    var fatSek = [], i, n;
+    for (i = 0; i < 109; i++) { n = u32(0x4C + i * 4); if (n < 0xFFFFFFFA) fatSek.push(n); }
+    var difat = u32(0x44), nDifat = u32(0x48), per = ss / 4 - 1;
+    for (var d = 0; d < nDifat && difat < 0xFFFFFFFA; d++) {
+      for (i = 0; i < per; i++) { n = u32(ofs(difat) + i * 4); if (n < 0xFFFFFFFA) fatSek.push(n); }
+      difat = u32(ofs(difat) + per * 4);
+    }
+    var fat = [];
+    fatSek.forEach(function (s) { for (var j = 0; j < ss / 4; j++) fat.push(u32(ofs(s) + j * 4)); });
+    function rantai(awal, tabel) { var out = [], x = awal, jaga = 0; while (x < 0xFFFFFFFA && jaga++ < 1e7) { out.push(x); x = tabel[x]; } return out; }
+    function bacaBesar(awal, ukuran) {
+      var out = new Uint8Array(ukuran), p = 0;
+      rantai(awal, fat).forEach(function (s) { var o = ofs(s), k = Math.min(ss, ukuran - p); if (k > 0) { out.set(u8.subarray(o, o + k), p); p += k; } });
+      return out;
+    }
+    var dir = [], dirData = bacaBesar(u32(0x30), rantai(u32(0x30), fat).length * ss);
+    var dd = new DataView(dirData.buffer);
+    for (var e = 0; e + 128 <= dirData.length; e += 128) {
+      var pj = dd.getUint16(e + 0x40, true), nama = '';
+      for (var c = 0; c + 2 < pj; c += 2) nama += String.fromCharCode(dd.getUint16(e + c, true));
+      dir.push({ nama: nama, tipe: dirData[e + 0x42], awal: dd.getUint32(e + 0x74, true), ukuran: dd.getUint32(e + 0x78, true) });
+    }
+    var akar = dir.filter(function (x) { return x.tipe === 5; })[0], mini = null, minifat = null;
+    function bacaMini(awal, ukuran) {
+      if (!mini) {
+        mini = bacaBesar(akar.awal, akar.ukuran);
+        minifat = []; var mfAwal = u32(0x3C);
+        if (mfAwal < 0xFFFFFFFA) rantai(mfAwal, fat).forEach(function (s) { for (var j = 0; j < ss / 4; j++) minifat.push(u32(ofs(s) + j * 4)); });
+      }
+      var out = new Uint8Array(ukuran), p = 0;
+      rantai(awal, minifat).forEach(function (s) { var o = s * mss, k = Math.min(mss, ukuran - p); if (k > 0) { out.set(mini.subarray(o, o + k), p); p += k; } });
+      return out;
+    }
+    return {
+      aliran: function (nama) {
+        var x = dir.filter(function (y) { return y.tipe === 2 && y.nama.toLowerCase() === nama.toLowerCase(); })[0];
+        if (!x) return null;
+        return x.ukuran < cutoff ? bacaMini(x.awal, x.ukuran) : bacaBesar(x.awal, x.ukuran);
+      }
+    };
+  }
+
+  /* ---------------- BIFF8 / BIFF5 ---------------- */
+  function rk(v) {
+    var n;
+    if (v & 2) n = v >> 2;
+    else { var b = new DataView(new ArrayBuffer(8)); b.setUint32(4, v & 0xFFFFFFFC, true); b.setUint32(0, 0, true); n = b.getFloat64(0, true); }
+    return v & 1 ? n / 100 : n;
+  }
+  function bacaBiff(u8) {
+    var ole = bukaOle(u8), wb = ole.aliran('Workbook') || ole.aliran('Book');
+    if (!wb) throw new Error('File .xls ini tidak berisi buku kerja Excel.');
+    var dv = new DataView(wb.buffer, wb.byteOffset, wb.byteLength);
+    var u16 = function (o) { return dv.getUint16(o, true); }, u32 = function (o) { return dv.getUint32(o, true); };
+    var rek = [], p = 0;
+    while (p + 4 <= wb.length) { var t = u16(p), l = u16(p + 2); rek.push({ t: t, o: p + 4, l: l, awal: p }); p += 4 + l; }
+    var biff8 = true, cp = 'windows-1252', d1904 = false, xf = [], fmt = {}, sst = [], lembar = [];
+    function teks8(o, cch) { return dekode(wb.subarray(o, o + cch), biff8 ? 'iso-8859-1' : (cp === 'utf-16le' ? 'windows-1252' : cp)); }
+    function teks16(o, cch) { var s = ''; for (var i = 0; i < cch; i++) s += String.fromCharCode(u16(o + i * 2)); return s; }
+    // XLUnicodeString (cch 16 bit) di BIFF8; BIFF5: cch 16 bit + 8-bit
+    function strU(o, cchByte) {
+      var cch = cchByte ? wb[o] : u16(o), q = o + (cchByte ? 1 : 2);
+      if (!biff8) return teks8(q, cch);
+      var fl = wb[q]; q++;
+      return fl & 1 ? teks16(q, cch) : teks8(q, cch);
+    }
+    // SST dengan CONTINUE
+    function bacaSst(i0) {
+      var bagian = [rek[i0]], j = i0 + 1;
+      while (j < rek.length && rek[j].t === 0x003C) { bagian.push(rek[j]); j++; }
+      var bi = 0, o = bagian[0].o + 8, akhir = bagian[0].o + bagian[0].l, unik = u32(bagian[0].o + 4), out = [];
+      function pastikan() { if (o >= akhir && bi + 1 < bagian.length) { bi++; o = bagian[bi].o; akhir = o + bagian[bi].l; } }
+      function lewati(k) { while (k > 0) { pastikan(); var a = Math.min(k, akhir - o); o += a; k -= a; } }
+      for (var s = 0; s < unik; s++) {
+        pastikan();
+        if (o >= akhir) break;
+        var cch = u16(o); o += 2; pastikan();
+        var fl = wb[o]; o++;
+        var nRun = 0, nExt = 0;
+        if (fl & 8) { pastikan(); nRun = u16(o); o += 2; }
+        if (fl & 4) { pastikan(); nExt = u32(o); o += 4; }
+        var str = '', sisa = cch, lebar = fl & 1 ? 2 : 1;
+        while (sisa > 0) {
+          if (o >= akhir) { bi++; if (bi >= bagian.length) break; o = bagian[bi].o; akhir = o + bagian[bi].l; lebar = wb[o] & 1 ? 2 : 1; o++; }
+          var muat = Math.min(sisa, Math.floor((akhir - o) / lebar));
+          str += lebar === 2 ? teks16(o, muat) : teks8(o, muat);
+          o += muat * lebar; sisa -= muat;
+        }
+        lewati(nRun * 4 + nExt);
+        out.push(str);
+      }
+      return out;
+    }
+    var i, r;
+    for (i = 0; i < rek.length; i++) {
+      r = rek[i];
+      if (r.t === 0x0809 && i === 0) biff8 = u16(r.o) === 0x0600;
+      else if (r.t === 0x002F) throw new Error('File .xls ini dikunci sandi. Buka di Excel/WPS, lepas sandinya, lalu simpan ulang.');
+      else if (r.t === 0x0042) { var c = u16(r.o); cp = c === 1200 ? 'utf-16le' : c === 65001 ? 'utf-8' : 'windows-1252'; }
+      else if (r.t === 0x0022) d1904 = u16(r.o) === 1;
+      else if (r.t === 0x00E0) xf.push(u16(r.o + 2));
+      else if (r.t === 0x041E) fmt[u16(r.o)] = biff8 ? strU(r.o + 2) : strU(r.o + 2, true);
+      else if (r.t === 0x00FC) sst = bacaSst(i);
+      else if (r.t === 0x0085) {
+        var nm = biff8 ? (function () { var cch = wb[r.o + 6], fl = wb[r.o + 7]; return fl & 1 ? teks16(r.o + 8, cch) : teks8(r.o + 8, cch); })() : teks8(r.o + 7, wb[r.o + 6]);
+        lembar.push({ nama: nm, pos: u32(r.o), jenis: wb[r.o + 5] });
+      } else if (r.t === 0x000A) break; // akhir globals
+    }
+    var tglXf = xf.map(function (f) { return !!(TGL_BAWAAN[f] || (fmt[f] !== undefined && formatTanggal(fmt[f]))); });
+    function nilaiAngka(v, ixfe) { return tglXf[ixfe] && v > 1000 && v < 80000 ? tglSerial(v, d1904) : angkaRapi(v); }
+    var idx = {}; rek.forEach(function (x, k) { idx[x.awal] = k; });
+    var hasil = [];
+    lembar.filter(function (l) { return l.jenis === 0; }).forEach(function (l) {
+      var k = idx[l.pos], grid = [], tunggu = null;
+      if (k === undefined) return;
+      function taruh(row, col, v) { if (!grid[row]) grid[row] = []; grid[row][col] = String(v).trim(); }
+      for (var j = k + 1; j < rek.length; j++) {
+        var x = rek[j], o = x.o;
+        if (x.t === 0x000A) break;
+        if (x.t === 0x00FD) taruh(u16(o), u16(o + 2), sst[u32(o + 6)] || '');
+        else if (x.t === 0x0204 || x.t === 0x00D6) taruh(u16(o), u16(o + 2), strU(o + 6));
+        else if (x.t === 0x0203) taruh(u16(o), u16(o + 2), nilaiAngka(dv.getFloat64(o + 6, true), u16(o + 4)));
+        else if (x.t === 0x027E) taruh(u16(o), u16(o + 2), nilaiAngka(rk(u32(o + 6)), u16(o + 4)));
+        else if (x.t === 0x00BD) {
+          var baris = u16(o), c0 = u16(o + 2), nr = (x.l - 6) / 6;
+          for (var q = 0; q < nr; q++) taruh(baris, c0 + q, nilaiAngka(rk(u32(o + 4 + q * 6 + 2)), u16(o + 4 + q * 6)));
+        } else if (x.t === 0x0205) { if (!wb[o + 7]) taruh(u16(o), u16(o + 2), wb[o + 6] ? 'TRUE' : 'FALSE'); }
+        else if (x.t === 0x0006) {
+          if (u16(o + 12) === 0xFFFF) {
+            var ty = wb[o + 6];
+            if (ty === 0) tunggu = { r: u16(o), c: u16(o + 2) };
+            else if (ty === 1) taruh(u16(o), u16(o + 2), wb[o + 8] ? 'TRUE' : 'FALSE');
+          } else taruh(u16(o), u16(o + 2), nilaiAngka(dv.getFloat64(o + 6, true), u16(o + 4)));
+        } else if (x.t === 0x0207 && tunggu) { taruh(tunggu.r, tunggu.c, strU(o)); tunggu = null; }
+      }
+      hasil.push({ nama: l.nama, grid: rapiGrid(grid) });
+    });
+    return hasil;
+  }
+
+  /* ---------------- HTML ---------------- */
+  function entitas(s) {
+    return String(s).replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+      .replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); });
+  }
+  function atr(s, nama) { var m = String(s).match(new RegExp('\\b' + nama + '\\s*=\\s*("([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i')); return m ? (m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4]) : ''; }
+  function tabelKeGrid(isiTabel) {
+    var grid = [], rr = /<tr\b[^>]*>([\s\S]*?)(?=<tr\b|$)/gi, tr, row = 0;
+    while ((tr = rr.exec(isiTabel))) {
+      var rc = /<t([dh])\b([^>]*)>([\s\S]*?)(?=<t[dh]\b|<\/tr>|$)/gi, td, col = 0;
+      if (!grid[row]) grid[row] = [];
+      while ((td = rc.exec(tr[1]))) {
+        while (grid[row][col] !== undefined) col++;
+        var cs = Math.max(1, +atr(td[2], 'colspan') || 1), rs = Math.max(1, +atr(td[2], 'rowspan') || 1);
+        var v = entitas(td[3].replace(/<\/t[dh]>[\s\S]*$/i, '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+        for (var a = 0; a < rs; a++) for (var b = 0; b < cs; b++) {
+          if (!grid[row + a]) grid[row + a] = [];
+          grid[row + a][col + b] = a === 0 && b === 0 ? v : '';
+        }
+        col += cs;
+      }
+      row++;
+    }
+    return grid;
+  }
+  /** Halaman web bernama .xls: tabel-tabel ditumpuk berurutan seperti dibuka Excel; teks di luar tabel (judul, "Pembina : …") jadi baris sendiri. */
+  function bacaHtml(teks) {
+    var badan = (teks.match(/<body\b[^>]*>([\s\S]*?)(<\/body>|$)/i) || [0, teks])[1]
+      .replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '');
+    var grid = [], ada = false, rt = /<table\b[^>]*>([\s\S]*?)<\/table>/gi, t, akhir = 0;
+    function teksLuar(s) {
+      entitas(s.replace(/<br\s*\/?>|<\/(p|div|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, '')).split('\n').forEach(function (l) {
+        l = l.replace(/\s+/g, ' ').trim(); if (l) grid.push([l]);
+      });
+    }
+    while ((t = rt.exec(badan))) {
+      teksLuar(badan.slice(akhir, t.index));
+      tabelKeGrid(t[1]).forEach(function (r) { grid.push(r); });
+      akhir = t.index + t[0].length; ada = true;
+    }
+    if (!ada) throw new Error('File .xls ini berisi halaman web tanpa tabel.');
+    teksLuar(badan.slice(akhir));
+    return [{ nama: 'Halaman', grid: rapiGrid(grid) }];
+  }
+
+  /* ---------------- Excel 2003 XML (SpreadsheetML) ---------------- */
+  function bacaXml(teks) {
+    var hasil = [], rw = /<(?:ss:)?Worksheet\b([^>]*)>([\s\S]*?)<\/(?:ss:)?Worksheet>/gi, w;
+    while ((w = rw.exec(teks))) {
+      var grid = [], rr = /<(?:ss:)?Row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:ss:)?Row>)/gi, r, row = -1;
+      while ((r = rr.exec(w[2]))) {
+        var ri = +atr(r[1], 'ss:Index'); row = ri ? ri - 1 : row + 1;
+        if (!grid[row]) grid[row] = [];
+        var rc = /<(?:ss:)?Cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:ss:)?Cell>)/gi, c, col = -1;
+        while ((c = rc.exec(r[2] || ''))) {
+          var ci = +atr(c[1], 'ss:Index'); col = ci ? ci - 1 : col + 1;
+          while (grid[row][col] !== undefined && !ci) col++;
+          var dm = (c[2] || '').match(/<(?:ss:)?Data\b([^>]*)>([\s\S]*?)<\/(?:ss:)?Data>/i), v = '';
+          if (dm) {
+            var tipe = atr(dm[1], 'ss:Type'), raw = entitas(dm[2].replace(/<[^>]+>/g, ''));
+            if (tipe === 'Number') v = angkaRapi(Number(raw));
+            else if (tipe === 'DateTime') { var m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/); v = m ? m[3] + '-' + m[2] + '-' + m[1] : raw; }
+            else if (tipe === 'Boolean') v = raw === '1' ? 'TRUE' : 'FALSE';
+            else v = raw;
+          }
+          var ma = +atr(c[1], 'ss:MergeAcross') || 0, md = +atr(c[1], 'ss:MergeDown') || 0;
+          for (var a = 0; a <= md; a++) for (var b = 0; b <= ma; b++) {
+            if (!grid[row + a]) grid[row + a] = [];
+            if (grid[row + a][col + b] === undefined) grid[row + a][col + b] = a === 0 && b === 0 ? String(v).trim() : '';
+          }
+          col += ma;
+        }
+      }
+      hasil.push({ nama: atr(w[1], 'ss:Name') || 'Sheet' + (hasil.length + 1), grid: rapiGrid(grid) });
+    }
+    if (!hasil.length) throw new Error('File .xls (XML) ini tidak berisi lembar kerja.');
+    return hasil;
+  }
+
+  /** Jenis isi file .xls dari bytenya. */
+  function jenis(u8) {
+    if (u8.length >= 8 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) return 'biff';
+    var awal = dekode(u8.subarray(0, Math.min(u8.length, 8192))).replace(/^\uFEFF/, '').toLowerCase();
+    if (/urn:schemas-microsoft-com:office:spreadsheet/.test(awal) && /<(ss:)?workbook\b/.test(awal)) return 'xml';
+    if (/<html\b|<table\b|<!doctype html|<meta\b|<body\b/.test(awal)) return 'html';
+    if (u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 3 && u8[3] === 4) return 'xlsx';
+    return 'teks';
+  }
+  /**
+   * buf (ArrayBuffer/Uint8Array) → { jenis, grid, lembar } untuk biff/html/xml; { jenis:'xlsx' } (dibaca pembaca .xlsx);
+   * { jenis:'teks', teks } (diurai sebagai CSV). grid = lembar pertama yang berisi ≥ 2 baris (sama dengan pembaca .xlsx).
+   */
+  function baca(buf) {
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), j = jenis(u8), daftar;
+    if (j === 'xlsx') return { jenis: j };
+    if (j === 'teks') return { jenis: j, teks: dekode(u8) };
+    try { daftar = j === 'biff' ? bacaBiff(u8) : j === 'xml' ? bacaXml(dekode(u8)) : bacaHtml(dekode(u8)); }
+    catch (e) {
+      if (/^File \.xls/.test(e.message)) throw e;
+      throw new Error('File .xls tidak bisa dibaca (rusak atau bentuknya tidak dikenal). Buka di Excel/WPS lalu Simpan Sebagai .xlsx atau CSV.');
+    }
+    var pilih = daftar.filter(function (l) { return l.grid.filter(function (r) { return r.some(function (x) { return x !== ''; }); }).length >= 2; })[0];
+    if (!pilih) throw new Error('Lembar Excel kosong.');
+    return { jenis: j, grid: pilih.grid, lembar: daftar.map(function (l) { return l.nama; }) };
+  }
+  /** 3 Des 2026 (MyTagihan 4.4.1): semua lembar → { jenis, lembar: [{ nama, grid }] } (xlsx/teks: tanpa lembar, dibaca pembaca lain). */
+  function bacaSemua(buf) {
+    var u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), j = jenis(u8), daftar;
+    if (j === 'xlsx') return { jenis: j };
+    if (j === 'teks') return { jenis: j, teks: dekode(u8) };
+    try { daftar = j === 'biff' ? bacaBiff(u8) : j === 'xml' ? bacaXml(dekode(u8)) : bacaHtml(dekode(u8)); }
+    catch (e) {
+      if (/^File \.xls/.test(e.message)) throw e;
+      throw new Error('File .xls tidak bisa dibaca (rusak atau bentuknya tidak dikenal). Buka di Excel/WPS lalu Simpan Sebagai .xlsx atau CSV.');
+    }
+    return { jenis: j, lembar: daftar };
+  }
+  return { baca: baca, bacaSemua: bacaSemua, jenis: jenis };
+})();
 
 /* === 12-pdf.js === */
 /* ----------------------------------------------------------------------
@@ -4758,7 +5087,7 @@ var KitTulisXlsx = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.4.0'; // 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.4.1'; // 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -5542,6 +5871,7 @@ window.__mt3 = {
   hapusSemua: async function () { await hapusSemua(); kabarStatus(); kabarBerubah(); },
   pindahXlsx: async function (file) { var n = await pindahDariXlsx(file); kabarStatus(); return n; },
   bacaTabel: bacaBerkasTabel,
+  bacaSemuaLembar: bacaBerkasSemuaLembar, // 4.4.1
   bacaLaporanUpah: bacaLaporanUpah,
   Pdf: PdfBaru,
   logo: function () { return { w: LOGO_BPJSTK.w, h: LOGO_BPJSTK.h, data: dariB64(LOGO_BPJSTK.b64) }; },
@@ -6193,15 +6523,18 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     if (periode === 'Triwulan') return [bulan, tambahBulan(bulan, 1)];
     return Number(bulan.slice(5)) % 3 === 0 ? [tambahBulan(bulan, -2), tambahBulan(bulan, -1)] : [];
   }
+  /** Angka sel: 204765 · "204.765" · "204,765" (koma ribuan, bentuk tagihan lama) · "1.234,50" · "1234,5". */
   function angkaSel(v) {
     if (typeof v === 'number') return v;
     const t = String(v == null ? '' : v).replace(/[^\d,.\-]/g, '');
     if (!t) return 0;
     if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0;
-    if (/^-?\d+,\d+$/.test(t)) return parseFloat(t.replace(',', '.')) || 0;
+    if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) return parseFloat(t.replace(/,/g, '')) || 0;
+    if (/^-?\d+,\d{1,2}$/.test(t)) return parseFloat(t.replace(',', '.')) || 0;
     return parseFloat(t.replace(/,/g, '')) || 0;
   }
-  /** Baca Excel tagihan bulanan MyTagihan (lembar "Tagihan"): bulan dari baris "PERIODE …", angka per NPP. */
+  /** Baca satu lembar tagihan bulanan: bentuk MyTagihan (kolom "Iuran") atau bentuk lama sebelum MyTagihan
+   *  (kolom "Total Iuran", judul di baris 4). Bulan dari baris "PERIODE …", angka per NPP. */
   function bacaTagihanFix(rows, nama) {
     const teks = v => String(v == null ? '' : v).trim();
     let bulan = '', tri = false, h = -1;
@@ -6215,12 +6548,12 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const hd = rows[h].map(teks), ix = t => hd.findIndex(x => x.toLowerCase() === t);
     if (tri || hd.some(x => / TK$/.test(x) && x !== 'Jumlah TK')) throw new Error(nama + ': ini tagihan triwulan. Unggah tagihan BULANAN yang sudah fix.');
     if (!bulan) throw new Error(nama + ': bulan tagihan (baris "PERIODE …") tidak terbaca.');
-    const c = { npp: ix('npp'), nama: ix('nama badan usaha'), tk: ix('jumlah tk'), iuran: ix('iuran'), saldo: ix('saldo iuran'), total: ix('total tagihan') };
+    const c = { npp: ix('npp'), nama: ix('nama badan usaha'), tk: ix('jumlah tk'), iuran: ix('iuran') >= 0 ? ix('iuran') : ix('total iuran'), saldo: ix('saldo iuran'), total: ix('total tagihan') };
     if (c.tk < 0 || c.iuran < 0) throw new Error(nama + ': kolom Jumlah TK / Iuran tidak ditemukan.');
     const npp = {}; let n = 0, total = 0, iuran = 0;
     for (let i = h + 1; i < rows.length; i++) {
       const r = rows[i];
-      if (c.nama >= 0 && /^total keseluruhan$/i.test(teks(r[c.nama]))) break;
+      if (c.nama >= 0 && /^(total keseluruhan|rekap tagihan)$/i.test(teks(r[c.nama]))) break;
       const k = teks(r[c.npp]).replace(/\D/g, '');
       if (!/^\d{5,12}$/.test(k)) continue;
       const o = { tk: Math.round(angkaSel(r[c.tk])), iuran: Math.round(angkaSel(r[c.iuran])), saldo: c.saldo >= 0 ? Math.round(angkaSel(r[c.saldo])) : 0, total: c.total >= 0 ? Math.round(angkaSel(r[c.total])) : 0 };
@@ -6240,19 +6573,30 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       ' Unggah Excel tagihan <b>bulanan</b> yang sudah ditagihkan & dibayar (boleh beberapa file, mis. per kelompok). Kekurangan iuran (hitung ulang dengan data peserta terbaru) ditambahkan ke tagihan ini; kelebihan tidak dikurangkan karena dikembalikan sistem lewat IBR.</p>' +
       wajib.map(b => { const f = S.tgFix[b] || []; return '<div class="fix-bln ' + (f.length ? 'ok' : '') + '"><span class="fix-tanda">' + (f.length ? '✓' : '!') + '</span><span class="m"><b>' + esc(blnID(b)) + '</b><br><span class="small muted">' +
         (f.length ? f.map(x => esc(x.file) + ' · ' + num(x.n) + ' NPP · ' + rp(x.total)).join('<br>') : 'Belum diunggah') + '</span></span>' + (f.length ? '<button class="link" data-fixhapus="' + b + '">Hapus</button>' : '') + '</div>'; }).join('') +
-      '<label class="btn block" for="t-fixf" style="margin-top:8px">Pilih file tagihan fix (.xlsx)</label><input type="file" id="t-fixf" accept=".xlsx,.csv" multiple hidden></div>';
+      '<p class="small muted" style="margin:6px 0 0">Bentuk MyTagihan maupun bentuk tagihan lama (kolom Total Iuran) diterima. Semua sheet diperiksa: sheet tagihan bulanan dipakai, sheet lain (Database, IBR, Trf Bank Jatim, Lampiran…) dilewati.</p>' +
+      '<label class="btn block" for="t-fixf" style="margin-top:8px">Pilih file tagihan fix (.xlsx / .xls)</label><input type="file" id="t-fixf" accept=".xlsx,.xls,.csv" multiple hidden></div>';
     $$('[data-fixhapus]', box).forEach(x => x.onclick = () => { delete S.tgFix[x.dataset.fixhapus]; kotakFix(box, periode, bulan); });
     $('#t-fixf', box).onchange = async e => {
       const files = Array.from(e.target.files || []);
       e.target.value = '';
       for (const f of files) {
         try {
-          const rows = await M3.bacaTabel(f, 'Tagihan');
-          const t = bacaTagihanFix(rows, f.name);
-          if (wajib.indexOf(t.bulan) < 0) { toast(f.name + ' adalah tagihan ' + blnID(t.bulan) + ', bukan ' + wajib.map(blnID).join(' / ') + '.', 'err'); continue; }
-          const daftar = (S.tgFix[t.bulan] || []).filter(x => x.file !== t.file);
-          daftar.push(t); S.tgFix[t.bulan] = daftar;
-          toast(blnID(t.bulan) + ': ' + num(t.n) + ' NPP terbaca dari ' + f.name);
+          // 4.4.1: semua sheet diperiksa; yang berbentuk tagihan bulanan dipakai (satu file boleh berisi beberapa bulan / kelompok)
+          const lembar = await M3.bacaSemuaLembar(f), dapat = [], lewat = [];
+          lembar.forEach(l => {
+            const label = lembar.length > 1 ? f.name + ' › ' + l.nama : f.name;
+            try { dapat.push(bacaTagihanFix(l.rows, label)); }
+            catch (err) { if (/triwulan/i.test(err.message)) lewat.push(l.nama + ' (triwulan)'); }
+          });
+          if (!dapat.length) { toast(f.name + ': tidak ada sheet tagihan bulanan (judul kolom NPP, Jumlah TK, Iuran/Total Iuran, Total Tagihan dan baris "PERIODE …").' + (lewat.length ? ' Dilewati: ' + lewat.join(', ') + '.' : ''), 'err'); continue; }
+          const pakai = [], salah = [];
+          dapat.forEach(t => {
+            if (wajib.indexOf(t.bulan) < 0) { salah.push(t.file + ' = ' + blnID(t.bulan)); return; }
+            const daftar = (S.tgFix[t.bulan] || []).filter(x => x.file !== t.file);
+            daftar.push(t); S.tgFix[t.bulan] = daftar; pakai.push(blnID(t.bulan) + ' ' + num(t.n) + ' NPP');
+          });
+          if (pakai.length) toast(f.name + ': ' + pakai.join(' · ') + ' terbaca');
+          if (salah.length) toast('Bukan bulan yang diminta (' + wajib.map(blnID).join(' / ') + '): ' + salah.join(', '), 'err');
         } catch (err) { toast(err.message, 'err'); }
       }
       kotakFix(box, periode, bulan);
