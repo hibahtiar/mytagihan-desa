@@ -489,6 +489,33 @@ input[type=date]::-webkit-date-and-time-value, input[type=month]::-webkit-date-a
 #pres .hm { table-layout: fixed; width: 100%; }
 #pres .hm thead th.d { width: 8.5em; }
 
+
+/* 4.4 (3 Des 2026): menu berikon & berwarna */
+.acc-ikon, .grp-ikon, .tile-ikon { display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--wl); color: var(--w); }
+.acc-ikon { width: 36px; height: 36px; border-radius: 10px; }
+.acc-ikon svg.i { width: 20px; height: 20px; stroke-width: 1.9; }
+.grp-kotak-wadah { display: grid; gap: 14px; }
+.grp-kotak { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); border-top: 4px solid var(--w); padding: 12px 12px 14px; }
+.grp-judul { display: flex; align-items: center; gap: 10px; margin: 2px 4px 12px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.grp-ikon { width: 34px; height: 34px; border-radius: 10px; }
+.grp-ikon svg.i { width: 20px; height: 20px; }
+.grp-tombol { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tile { display: flex; align-items: flex-start; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 10px; min-height: 64px; cursor: pointer; font: inherit; color: inherit; }
+.tile:hover { border-color: var(--w); background: var(--wl); }
+.tile:active { transform: scale(.99); }
+.tile-ikon { width: 32px; height: 32px; border-radius: 9px; }
+.tile-ikon svg.i { width: 18px; height: 18px; }
+.tile-teks { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tile-t { font-weight: 650; font-size: 14px; line-height: 1.25; }
+.tile-s { font-size: 12px; color: var(--muted); line-height: 1.3; }
+@media (min-width: 900px) { .grp-kotak-wadah { grid-template-columns: 1fr 1fr; align-items: start; } .grp-tombol { grid-template-columns: 1fr 1fr; } }
+.mut-row .t2.mut-tgl { white-space: normal; font-size: 12px; }
+.mut-saring .row2 { margin-top: 10px; }
+.kotak-fix { border: 1px solid #f0d78c; background: #fffbea; border-radius: 12px; padding: 12px; }
+.fix-bln { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.fix-bln .m { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fix-tanda { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: var(--warn-soft); color: var(--warn); flex: none; }
+.fix-bln.ok .fix-tanda { background: var(--ok-soft); color: var(--ok); }
 </style>
 </head>
 <body data-view="">
@@ -2304,6 +2331,87 @@ function hitungTagihan_(M, P, months, sel, saldoFn, keluar) {
   return { by, tanpaNpp, kerTotal };
 }
 
+// ---------------------------------------------------------------------------
+//  2.7.0 (3 Des 2026): bulan terakhir triwulan — tagihan fix 2 bulan sebelumnya (keputusan Hafidz)
+//  Triwulan (bulan 1–3) dan Bulanan di Maret/Juni/September/Desember wajib menyertakan tagihan BULANAN yang sudah
+//  fix (sudah ditagihkan & dibayar) untuk 2 bulan sebelumnya (Excel tagihan bulanan MyTagihan, dibaca di aplikasi).
+//  - Rincian Triwulan memakai angka bulan 1–2 dari tagihan fix apa adanya (TK, iuran, saldo).
+//  - Bulan 1–2 dihitung ulang dengan data peserta terbaru; per NPP per bulan: hitung ulang − fix > 0 = KEKURANGAN,
+//    ditambahkan ke tagihan bulan berjalan (kolom "Kekurangan bln lalu"). Selisih < 0 = KELEBIHAN: hanya dicatat,
+//    tidak dikurangkan, karena sistem menjadikannya IBR (saldo) yang sudah dikurangkan seperti biasa.
+// ---------------------------------------------------------------------------
+function namaBulanBiasa_(ym) { return toTitleCase(namaBulan_(ym)); }
+function bulanWajibFix_(periode, months) {
+  if (periode === 'Triwulan') return months.slice(0, 2);
+  return Number(months[0].slice(5)) % 3 === 0 ? [addMonths_(months[0], -2), addMonths_(months[0], -1)] : [];
+}
+/** d.fix = [{ bulan: 'yyyy-MM', file, npp: { npp: { tk, iuran, saldo, total } } }] (beberapa file per bulan boleh; NPP sama → file terakhir). */
+function fixDari_(d, wajib) {
+  const ada = {};
+  (Array.isArray(d.fix) ? d.fix : []).forEach(f => {
+    const b = String((f && f.bulan) || '');
+    if (!/^\d{4}-\d{2}$/.test(b)) return;
+    const t = ada[b] || (ada[b] = { npp: {}, file: [] });
+    Object.keys(f.npp || {}).forEach(n => {
+      const k = norm_(n), x = f.npp[n] || {};
+      t.npp[k] = { tk: Math.round(num_(x.tk)), iuran: Math.round(num_(x.iuran)), saldo: Math.round(num_(x.saldo)), total: Math.round(num_(x.total)) };
+    });
+    if (f.file) t.file.push(String(f.file));
+  });
+  const kurang = wajib.filter(b => !ada[b] || !Object.keys(ada[b].npp).length);
+  if (kurang.length) throw new Error('Unggah dulu tagihan fix ' + kurang.map(namaBulanBiasa_).join(' dan ') + ' (Excel tagihan bulanan yang sudah ditagihkan & dibayar).');
+  return ada;
+}
+/** Hitung ulang bulan-bulan fix dengan data peserta terbaru; R = hasil hitungTagihan_ untuk bulan-bulan itu (urutan sama dengan wajib). */
+function penyesuaianFix_(M, R, wajib, fix, sel, keluar) {
+  wajib.forEach((b, i) => {
+    const kelAda = {}, kelPerlu = {};
+    Object.keys(fix[b].npp).forEach(n => { if (M.npp[n]) kelAda[M.npp[n].kel] = true; });
+    Object.keys(R.by).forEach(n => { if (R.by[n].months[i].net > 0) kelPerlu[R.by[n].kel] = true; });
+    const tanpa = Object.keys(kelPerlu).filter(k => !kelAda[k]);
+    if (tanpa.length) throw new Error('Tagihan fix ' + namaBulanBiasa_(b) + ' tidak memuat kelompok ' + tanpa.map(k => (M.kel[k] || {}).nama || k).join(', ') +
+      '. Unggah juga file tagihan bulan itu untuk kelompok tersebut.');
+  });
+  const npps = {};
+  Object.keys(R.by).forEach(n => { npps[n] = true; });
+  wajib.forEach(b => Object.keys(fix[b].npp).forEach(n => { if (M.npp[n] && sel[M.npp[n].kel] && !keluar[n]) npps[n] = true; }));
+  const per = {}, kekurangan = [], kelebihan = [];
+  Object.keys(npps).forEach(n => wajib.forEach((b, i) => {
+    const h = R.by[n] ? R.by[n].months[i] : { tk: 0, net: 0 }, f = fix[b].npp[n] || { tk: 0, iuran: 0 };
+    const s = Math.round(h.net) - f.iuran;
+    if (!s) return;
+    const o = { npp: n, nama: M.npp[n].nama, kel: M.npp[n].kel, kec: M.npp[n].kec, desa: M.npp[n].desa, bulan: b, tkFix: f.tk, iuranFix: f.iuran,
+      tkHitung: h.tk, iuranHitung: Math.round(h.net), selisih: s, adaDiFile: !!fix[b].npp[n] };
+    if (s > 0) { kekurangan.push(o); per[n] = (per[n] || 0) + s; } else kelebihan.push(o);
+  }));
+  const urut = (a, b) => a.npp.localeCompare(b.npp) || a.bulan.localeCompare(b.bulan);
+  return { per, kekurangan: kekurangan.sort(urut), kelebihan: kelebihan.sort(urut), wajib,
+    totKurang: kekurangan.reduce((a, x) => a + x.selisih, 0), totLebih: -kelebihan.reduce((a, x) => a + x.selisih, 0),
+    file: [].concat.apply([], wajib.map(b => fix[b].file)) };
+}
+/** Triwulan: bulan 1–2 diganti angka fix; semua: kekurangan masuk total NPP (bulan berjalan). */
+function terapkanPenyesuaian_(M, H, Pn, fix, periode, months, sel, keluar) {
+  const kosong = () => ({ tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, bjp: 0 });
+  const baru = n => { const x = M.npp[n]; return (H.by[n] = { npp: n, kel: x.kel, nama: x.nama, program: x.program, kec: x.kec, desa: x.desa, months: months.map(kosong) }); };
+  if (periode === 'Triwulan') Pn.wajib.forEach((b, i) => {
+    Object.keys(fix[b].npp).forEach(n => { if (!H.by[n] && M.npp[n] && sel[M.npp[n].kel] && !keluar[n]) baru(n); });
+    Object.keys(H.by).forEach(n => {
+      const m = H.by[n].months[i], f = fix[b].npp[n];
+      m.tk = f ? f.tk : 0; m.net = f ? f.iuran : 0; m.normal = m.net; m.ker = 0; m.saldo = f ? f.saldo : 0; m.bjp = 0; m.fix = true;
+    });
+  });
+  Object.keys(Pn.per).forEach(n => { if (!H.by[n] && M.npp[n]) baru(n); if (H.by[n]) H.by[n].peny = Pn.per[n]; });
+  Object.keys(H.by).forEach(k => { const g = H.by[k]; g.total = g.months.reduce((a, m) => a + m.net - m.saldo, 0) + (g.peny || 0); });
+}
+function catatanPenyesuaian_(Pn, periode) {
+  if (!Pn) return [];
+  const bl = Pn.wajib.map(namaBulanBiasa_).join(' & '), rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID'), out = [];
+  if (periode === 'Triwulan') out.push(bl + ' memakai tagihan fix yang diunggah (sudah ditagihkan & dibayar).');
+  out.push('Hitung ulang ' + bl + ' dengan data peserta terbaru: kekurangan ' + rp(Pn.totKurang) + ' (' + Pn.kekurangan.length + ' NPP-bulan) ditambahkan ke tagihan bulan berjalan' +
+    (Pn.totLebih ? '; kelebihan ' + rp(Pn.totLebih) + ' (' + Pn.kelebihan.length + ' NPP-bulan) tidak dikurangkan karena dikembalikan sistem sebagai IBR' : '') + '.');
+  return out;
+}
+
 /**
  * 2.6.3 (LENSA Suite 30 Nov 2026): NPP yang tidak ikut surat tagihan. d.kecuali = daftar NPP yang tidak dicentang (aplikasi 4.3);
  * tanpa d.kecuali (aplikasi lama / spreadsheet) → NPP bertanda "Tagih Surat" = Tidak di kelompok terpilih.
@@ -2366,28 +2474,40 @@ function apiBuatTagihan(d) {
       saldoFn = (npp) => s[npp] || [0, 0, 0];
     }
     const H = hitungTagihan_(M, P, per.months, sel, saldoFn, keluar);
-    const list = Object.keys(H.by).map(k => H.by[k]).filter(g => g.months.some(m => m.net > 0 || m.saldo > 0));
+    // 2.7.0: bulan terakhir triwulan → tagihan fix 2 bulan sebelumnya + kekurangan
+    const wajib = bulanWajibFix_(d.periode, per.months);
+    let Pn = null;
+    if (wajib.length) {
+      const fix = fixDari_(d, wajib);
+      const R = d.periode === 'Triwulan' ? { by: H.by } : hitungTagihan_(M, P, wajib, sel, () => wajib.map(() => 0), keluar);
+      Pn = penyesuaianFix_(M, R, wajib, fix, sel, keluar);
+      terapkanPenyesuaian_(M, H, Pn, fix, d.periode, per.months, sel, keluar);
+      if (d.periode === 'Triwulan') H.kerTotal = hitungTagihan_(M, P, [per.months[2]], sel, () => [0], keluar).kerTotal; // bulan 1–2 dari tagihan fix
+    }
+    const list = Object.keys(H.by).map(k => H.by[k]).filter(g => g.months.some(m => m.net > 0 || m.saldo > 0) || g.peny > 0);
     const label = kelLabel_(M, codes);
     const groups = M.kelList.filter(g => sel[g.kode]).map(g => {
       const rows = list.filter(r => r.kel === g.kode).sort((a, b) => a.kec.localeCompare(b.kec) || a.desa.localeCompare(b.desa));
-      const sub = { tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, total: 0 };
+      const sub = { tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, peny: 0, total: 0 };
       rows.forEach(r => {
         const last = r.months[r.months.length - 1];
         sub.tk += last.tk;
         r.months.forEach(m => { sub.normal += m.normal; sub.ker += m.ker; sub.net += m.net; sub.saldo += m.saldo; });
+        sub.peny += r.peny || 0;
         sub.total += r.total;
       });
       return { kode: g.kode, nama: g.nama, jenis: g.jenis, rows, sub };
     }).filter(g => g.rows.length);
 
-    const tot = { tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, total: 0, npp: 0 };
+    const tot = { tk: 0, normal: 0, ker: 0, net: 0, saldo: 0, peny: 0, total: 0, npp: 0 };
     groups.forEach(g => { Object.keys(g.sub).forEach(k => { tot[k] += g.sub[k]; }); tot.npp += g.rows.length; });
     const prog = { '2P': 0, '3P': 0, '4P': 0 };
     let bjp = 0;
     groups.forEach(g => g.rows.forEach(r => { const l = r.months[r.months.length - 1]; prog[r.program] = (prog[r.program] || 0) + l.tk; bjp += l.bjp; }));
     const kerList = Object.keys(H.kerTotal).map(k => ({ nama: k, total: Math.round(H.kerTotal[k]) }));
 
-    tulisTagihan_(M, d.periode, per, label, groups, tot, prog, bjp, kerList);
+    const catPeny = catatanPenyesuaian_(Pn, d.periode);
+    tulisTagihan_(M, d.periode, per, label, groups, tot, prog, bjp, kerList, catPeny);
     if (d.periode === 'Bulanan') tulisTransfer_(M, per, label, groups);
     SpreadsheetApp.flush();
 
@@ -2396,7 +2516,7 @@ function apiBuatTagihan(d) {
     try { fileExists = folder_().getFilesByName(fileName).hasNext(); } catch (e) { /* aplikasi tanpa Drive: diperiksa saat mengarsip */ }
     const nKeluar = Object.keys(keluar).length;
     const tx = new Tx('Buat tagihan', d.periode + ' ' + per.title + ' · ' + label.nama + ' · Rp' + Math.round(tot.total).toLocaleString('id-ID') +
-      (nKeluar ? ' · ' + nKeluar + ' NPP tidak ikut surat' : ''), false);
+      (nKeluar ? ' · ' + nKeluar + ' NPP tidak ikut surat' : '') + (Pn ? ' · tagihan fix ' + Pn.wajib.map(namaBulanBiasa_).join(' & ') + ' · kekurangan Rp' + Math.round(Pn.totKurang).toLocaleString('id-ID') : ''), false);
     catatTagihSurat_(M, sel, keluar, tx);
     tx.commit();
     return {
@@ -2405,9 +2525,11 @@ function apiBuatTagihan(d) {
       kecuali: Object.keys(keluar), dikeluarkan: Object.keys(keluar).map(n => ({ npp: n, nama: M.npp[n].nama, kel: M.npp[n].kel, kelNama: (M.kel[M.npp[n].kel] || {}).nama || M.npp[n].kel, kec: M.npp[n].kec, desa: M.npp[n].desa }))
         .sort((a, b) => a.kelNama.localeCompare(b.kelNama) || a.kec.localeCompare(b.kec) || a.desa.localeCompare(b.desa)),
       judul: judulTagihan_(), terbilang: terbilang_(tot.total),
+      penyesuaian: Pn ? { wajib: Pn.wajib, totKurang: Pn.totKurang, totLebih: Pn.totLebih, file: Pn.file, catatan: catPeny,
+        kekurangan: Pn.kekurangan.slice(0, 500), kelebihan: Pn.kelebihan.slice(0, 500), nKurang: Pn.kekurangan.length, nLebih: Pn.kelebihan.length } : null,
       groups: groups.map(g => ({
         kode: g.kode, nama: g.nama, jenis: g.jenis, sub: g.sub,
-        rows: g.rows.map(r => ({ npp: r.npp, nama: r.nama, kec: r.kec, desa: r.desa, program: r.program, total: r.total, months: r.months, kodeBayar: kodeBayar_(M, r.npp) }))
+        rows: g.rows.map(r => ({ npp: r.npp, nama: r.nama, kec: r.kec, desa: r.desa, program: r.program, total: r.total, peny: r.peny || 0, months: r.months, kodeBayar: kodeBayar_(M, r.npp) }))
       }))
     };
   });
@@ -2443,17 +2565,19 @@ function freshSheet_(name) {
   return sh;
 }
 
-function tulisTagihan_(M, periode, per, label, groups, tot, prog, bjp, kerList) {
+function tulisTagihan_(M, periode, per, label, groups, tot, prog, bjp, kerList, catPeny) {
   const sh = freshSheet_(SH.TAG);
   const s = settings_();
   const tri = periode === 'Triwulan';
   const adaKer = tot.ker > 0; // kolom Iuran Normal & Keringanan hanya bila ada keringanan
+  const adaPeny = tot.peny > 0; // 2.7.0: kolom kekurangan bulan lalu (bulan terakhir triwulan)
   let heads;
-  if (!tri) heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program', 'Jumlah TK'].concat(adaKer ? ['Iuran Normal', 'Keringanan'] : [], ['Iuran', 'Saldo Iuran', 'Total Tagihan']);
+  if (!tri) heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program', 'Jumlah TK'].concat(adaKer ? ['Iuran Normal', 'Keringanan'] : [], ['Iuran', 'Saldo Iuran'], adaPeny ? ['Kekurangan bln lalu'] : [], ['Total Tagihan']);
   else {
     heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program'];
     per.months.forEach(ym => { const b = BLN3[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4); heads.push(b + ' TK', b + ' Iuran', b + ' Saldo'); });
     if (adaKer) heads.push('Keringanan');
+    if (adaPeny) heads.push('Kekurangan bln lalu');
     heads.push('Total Tagihan');
   }
   const W = heads.length;
@@ -2467,16 +2591,17 @@ function tulisTagihan_(M, periode, per, label, groups, tot, prog, bjp, kerList) 
   const marks = []; // {row, type}
   let no = 0;
   const lineOf = (r) => {
-    if (!tri) { const m = r.months[0]; return [++no, r.npp, r.nama, r.program, m.tk].concat(adaKer ? [m.normal, m.ker] : [], [m.net, m.saldo, r.total]); }
+    if (!tri) { const m = r.months[0]; return [++no, r.npp, r.nama, r.program, m.tk].concat(adaKer ? [m.normal, m.ker] : [], [m.net, m.saldo], adaPeny ? [r.peny || 0] : [], [r.total]); }
     const row = [++no, r.npp, r.nama, r.program];
     let ker = 0;
     r.months.forEach(m => { row.push(m.tk, m.net, m.saldo); ker += m.ker; });
     if (adaKer) row.push(ker);
+    if (adaPeny) row.push(r.peny || 0);
     row.push(r.total);
     return row;
   };
   const subOf = (label2, g) => {
-    if (!tri) return ['', '', label2, '', g.sub.tk].concat(adaKer ? [g.sub.normal, g.sub.ker] : [], [g.sub.net, g.sub.saldo, g.sub.total]);
+    if (!tri) return ['', '', label2, '', g.sub.tk].concat(adaKer ? [g.sub.normal, g.sub.ker] : [], [g.sub.net, g.sub.saldo], adaPeny ? [g.sub.peny || 0] : [], [g.sub.total]);
     const row = ['', '', label2, ''];
     for (let i = 0; i < 3; i++) {
       let tk = 0, net = 0, sal = 0;
@@ -2484,6 +2609,7 @@ function tulisTagihan_(M, periode, per, label, groups, tot, prog, bjp, kerList) 
       row.push(tk, net, sal);
     }
     if (adaKer) row.push(g.sub.ker);
+    if (adaPeny) row.push(g.sub.peny || 0);
     row.push(g.sub.total);
     return row;
   };
@@ -2527,6 +2653,7 @@ function tulisTagihan_(M, periode, per, label, groups, tot, prog, bjp, kerList) 
   kerList.forEach(k => cat.push(['Keringanan', k.nama + ': Rp' + k.total.toLocaleString('id-ID')]));
   cat.push(['Terbilang', terbilang_(tot.total)]);
   if (tri) cat.push(['Catatan', 'Jumlah TK memakai bulan terakhir triwulan; kolom Iuran sudah dikurangi keringanan']);
+  (catPeny || []).forEach(c => cat.push(['Penyesuaian', c]));
   sh.getRange(r, 2, cat.length, 2).setValues(cat);
   sh.getRange(r, 2, cat.length, 1).setFontWeight('bold');
   sh.getRange(r, 3, cat.length, 1).setFontStyle('italic');
@@ -3016,6 +3143,56 @@ function apiBatalkan(logId) {
   });
 }
 
+// ---------------------------------------------------------------------------
+//  2.7.0 (3 Des 2026): Riwayat mutasi — semua masuk/keluar menurut TANGGAL DICATAT (waktu aktivitas),
+//  disaring per bulan dicatat (permintaan Hafidz). Sumber: log_aplikasi + log_detail sheet Database
+//  (aktivitas yang dibatalkan tidak dihitung). Mutasi yang dicatat langsung di spreadsheet / sebelum ada
+//  riwayat aktivitas tidak punya tanggal dicatat sehingga tidak masuk daftar ini.
+// ---------------------------------------------------------------------------
+const AKSI_MUTASI = ['Tambah peserta', 'Nonaktifkan peserta', 'Impor per NPP', 'Impor peserta', 'Ubah data peserta'];
+
+function mutasiDariLog_(M) {
+  const logs = {};
+  logRows_().forEach(l => { if (l.status === 'Aktif' && AKSI_MUTASI.indexOf(l.aksi) >= 0 && !isNaN(l.waktu)) logs[l.id] = l; });
+  const out = [];
+  detailRows_(x => x.sheet === SH.DB && !!logs[x.log]).forEach(x => {
+    let a = {}, b = {};
+    try { a = x.after ? JSON.parse(x.after) : {}; } catch (e) { a = {}; }
+    try { b = x.before ? JSON.parse(x.before) : {}; } catch (e) { b = {}; }
+    const sa = String(a['Status'] || '').trim(), sb = String(b['Status'] || '').trim();
+    let jenis = '';
+    if (x.jenis === 'insert' && sa === 'Aktif') jenis = 'Masuk';
+    else if (x.jenis === 'update' && sb === 'Aktif' && sa === 'Nonaktif') jenis = 'Keluar';
+    else if (x.jenis === 'update' && sb === 'Nonaktif' && sa === 'Aktif') jenis = 'Masuk';
+    if (!jenis) return;
+    const L = logs[x.log], kel = String(a['Kelompok'] || '').trim(), g = (M && M.kel[kel]) || {};
+    out.push({
+      id: x.key, nama: String(a['Nama Lengkap'] || a['Nama'] || ''), kel, kelNama: g.nama || kel, jenisKel: g.jenis || '',
+      kec: String(a['Kecamatan'] || ''), desa: String(a['Desa'] || ''), jenis,
+      berlaku: ymd_(parseDate(a['Tanggal Entry'])), ket: String(a['Keterangan'] || ''),
+      dicatat: L.waktu.toISOString(), blnCatat: Utilities.formatDate(L.waktu, tz_(), 'yyyy-MM'), oleh: L.user, aksi: L.aksi
+    });
+  });
+  return out.sort((p, q) => q.dicatat.localeCompare(p.dicatat) || p.nama.localeCompare(q.nama));
+}
+
+/** d = { bulan: 'yyyy-MM' | '', kel, kec, jenis: 'Masuk'|'Keluar'|'', q, limit } */
+function apiRiwayatMutasi(d) {
+  d = d || {};
+  const M = loadMaster_(), semua = mutasiDariLog_(M);
+  const perBulan = {};
+  semua.forEach(m => { const b = perBulan[m.blnCatat] || (perBulan[m.blnCatat] = { bulan: m.blnCatat, masuk: 0, keluar: 0 }); b[m.jenis === 'Masuk' ? 'masuk' : 'keluar']++; });
+  const q = String(d.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const cocok = semua.filter(m => (!d.bulan || m.blnCatat === d.bulan) && (!d.kel || m.kel === d.kel) && (!d.kec || m.kec === d.kec) &&
+    (!d.jenis || m.jenis === d.jenis) && q.every(t => (m.nama + ' ' + m.desa + ' ' + m.kec + ' ' + m.kelNama).toLowerCase().indexOf(t) >= 0));
+  const limit = Math.min(Number(d.limit) || 300, 2000);
+  return {
+    items: cocok.slice(0, limit), total: cocok.length,
+    jumlah: { masuk: cocok.filter(m => m.jenis === 'Masuk').length, keluar: cocok.filter(m => m.jenis === 'Keluar').length },
+    bulan: Object.keys(perBulan).sort().reverse().map(k => perBulan[k])
+  };
+}
+
 
 /* === mesin: Dasbor.gs (sama dengan spreadsheet) === */
 /**
@@ -3461,6 +3638,7 @@ function apiMap_() {
     cariPeserta: apiCariPeserta, pesertaLokasi: apiPesertaLokasi, detailPeserta: apiDetailPeserta,
     cekNik: apiCekNik, resolveNpp: apiResolveNpp, tambahPeserta: apiTambahPeserta, nonaktifkan: apiNonaktifkan,
     ubahPeserta: apiUbahPeserta, bebasJP: apiBebasJP, daftarBebasJP: apiDaftarBebasJP,
+    riwayatMutasi: apiRiwayatMutasi, // 2.7.0
     imporPeserta: apiImporPeserta, templateImpor: apiTemplateImpor,
     // Acuan
     kelompokList: apiKelompokList, ubahAcuanKelompok: apiUbahAcuanKelompok, nppList: apiNppList,
@@ -4580,7 +4758,7 @@ var KitTulisXlsx = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.3.3'; // 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.4.0'; // 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -5447,9 +5625,56 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   const opt = (arr, sel, ph) => (ph != null ? '<option value="">' + esc(ph) + '</option>' : '') +
     (arr || []).map(x => { const v = typeof x === 'object' ? x.v : x, t = typeof x === 'object' ? x.t : x; return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
 
-  /** Kartu buka-tutup (details). */
+  // ---------- 4.4 (3 Des 2026): ikon & warna per jenis menu (permintaan Hafidz: menu mudah dibedakan tanpa membaca keterangan) ----------
+  const IK = d => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+  const IKON_GRUP = {
+    kelompok: IK('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+    npp: IK('<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>'),
+    keringanan: IK('<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'),
+    target: IK('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>'),
+    peserta: IK('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.7.7 2.8 2.5 3 5.2"/>'),
+    orang: IK('<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.3 4-6.5 8-6.5s7.2 2.2 8 6.5"/>'),
+    bebasjp: IK('<path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/>'),
+    unggah: IK('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 17v-6M9.5 13.5 12 11l2.5 2.5"/>'),
+    tabel: IK('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>'),
+    tagihan: IK('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/>'),
+    rp: IK('<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'),
+    bank: IK('<path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z"/>'),
+    kunciBayar: IK('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>'),
+    kalender: IK('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    arsip: IK('<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>'),
+    riwayat: IK('<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.3"/><path d="M3.5 3.5v4.8h4.8M12 7.5V12l3 2"/>'),
+    sinkron: IK('<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>'),
+    kunci: IK('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    cadangan: IK('<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>'),
+    hp: IK('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>'),
+    aplikasi: IK('<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M17.25 13.5v7.5M13.5 17.25H21"/>'),
+    hapus: IK('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+    mutasi: IK('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),
+    saring: IK('<path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/>'),
+    perhatian: IK('<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/>'),
+    laporan: IK('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    dokumen: IK('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>')
+  };
+  /** Warna per kelompok menu: ungu = kelompok & NPP, biru = peserta, hijau = tagihan & iuran, oranye = dokumen & riwayat, abu = aplikasi. */
+  const WARNA_GRUP = { ungu: ['#5b2a6e', '#f2eaf5'], biru: ['#23508a', '#e7eef8'], hijau: ['#1e7a3c', '#e3f2e7'], oranye: ['#a4470f', '#fdeee3'], abu: ['#4b5563', '#eef0f3'], kuning: ['#7a5200', '#fff3d2'] };
+  const ikonKotak = (ikon, warna, cls) => { const w = WARNA_GRUP[warna] || WARNA_GRUP.abu; return '<span class="' + (cls || 'acc-ikon') + '" style="--w:' + w[0] + ';--wl:' + w[1] + '">' + (IKON_GRUP[ikon] || '') + '</span>'; };
+  /** Ikon kotak buka-tutup menurut judulnya (dipakai bila pemanggil tidak memberi ikon sendiri). */
+  const IKON_JUDUL = [
+    [/perlu perhatian/i, 'perhatian', 'kuning'], [/mutasi/i, 'mutasi', 'ungu'], [/peserta aktif|data peserta|pilih peserta|dipilih|tandai peserta|sudah ditandai/i, 'peserta', 'biru'],
+    [/data diri/i, 'orang', 'biru'], [/kepesertaan/i, 'tagihan', 'biru'], [/kelompok/i, 'kelompok', 'ungu'], [/npp/i, 'npp', 'ungu'], [/keringanan|berlaku|selesai/i, 'keringanan', 'ungu'],
+    [/acuan/i, 'rp', 'ungu'], [/alasan|tanggal|periode/i, 'kalender', 'hijau'], [/iuran/i, 'rp', 'hijau'], [/batas upah|kode bayar/i, 'bank', 'hijau'], [/ibr/i, 'rp', 'hijau'],
+    [/lampiran/i, 'tabel', 'oranye'], [/dokumen|arsip|judul/i, 'dokumen', 'oranye'], [/riwayat/i, 'riwayat', 'oranye'], [/rincian|tagihan fix/i, 'tagihan', 'hijau'],
+    [/sinkron/i, 'sinkron', 'abu'], [/pin|kode undangan/i, 'kunci', 'abu'], [/cadangan/i, 'cadangan', 'abu'], [/perangkat/i, 'hp', 'abu'], [/alamat|apps script/i, 'aplikasi', 'abu'],
+    [/filter|saring/i, 'saring', 'abu'], [/unduh template|template/i, 'tabel', 'biru'], [/pilih file|periksa/i, 'unggah', 'biru'], [/salah isi/i, 'perhatian', 'kuning'],
+    [/sudah aktif|contoh baris/i, 'peserta', 'biru'], [/tidak ikut surat/i, 'npp', 'ungu'], [/ringkasan|pilih laporan|peta|cakupan|kabupaten|per program/i, 'laporan', 'hijau']
+  ];
+  function ikonJudul(t) { const x = String(t || '').replace(/<[^>]+>/g, '').replace(/^\d+\s*·\s*/, ''); const m = IKON_JUDUL.find(r => r[0].test(x)); return m ? ikonKotak(m[1], m[2]) : ''; }
+
+  /** Kartu buka-tutup (details). 4.4: ikon berwarna di kiri judul (o.ikon = [ikon, warna], false = tanpa ikon). */
   function acc(title, sub, body, o) {
     o = o || {};
+    if (!o.lead && o.ikon !== false) o.lead = o.ikon ? ikonKotak(o.ikon[0], o.ikon[1]) : ikonJudul(title);
     return '<details class="acc ' + (o.cls || '') + '"' + (o.open ? ' open' : '') + (o.name ? ' name="' + o.name + '"' : '') + (o.id ? ' id="' + o.id + '"' : '') + '>' +
       '<summary>' + (o.lead || '') + '<span class="st"><span class="tt">' + title + '</span>' + (sub ? '<br><span class="ss">' + sub + '</span>' : '') + '</span>' + (o.end || '') + '</summary>' +
       '<div class="body">' + body + '</div></details>';
@@ -5619,6 +5844,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const perKel = K().map(k => ({ k, n: st.perKel[k.kode] || 0 }));
     const per = b.perhatian.map(p => '<button class="row" data-aksi="' + esc(p.aksi) + '"><span class="m">' + esc(p.teks) + '</span><span class="chev"></span></button>').join('');
     const st3 = M3.status();
+    let rm = null;
+    try { rm = await api('riwayatMutasi', { limit: 8 }); } catch (e) { rm = null; }
     v.innerHTML =
       (!st3.aktif ? '<div class="note info">Belum tersambung ke spreadsheet: perubahan hanya tersimpan di perangkat ini. <button class="link" id="b-data">Sambungkan</button></div>'
         : !st3.pin ? '<div class="note warn">Data NIK peserta tersimpan di perangkat ini tanpa PIN. <button class="link" id="b-data">Pasang PIN</button></div>' : '') +
@@ -5629,8 +5856,12 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       (per ? acc('Perlu perhatian', b.perhatian.length + ' hal', per, { open: true, cls: 'warn flush' }) : '') +
       acc('Peserta aktif per kelompok', K().length + ' kelompok',
         perKel.map(x => '<div class="row" style="cursor:default"><span class="m">' + esc(x.k.nama) + '</span><span class="b ' + (x.k.jenis === 'BPU' ? 'bpu' : 'pu') + '">' + x.k.jenis + '</span><b class="num" style="width:56px;text-align:right">' + num(x.n) + '</b></div>').join(''), { open: true, cls: 'flush' }) +
-      acc('Mutasi terbaru', b.terbaru.length + ' terakhir',
-        b.terbaru.map(p => '<button class="row" data-id="' + esc(p.id) + '"><span class="m"><span class="t1" style="display:block">' + esc(p.nama) + '</span><span class="t2" style="display:block">' + esc(p.kelNama) + ' · ' + lokTeks(p) + '</span></span><span class="e"><span class="b ' + (p.status === 'Aktif' ? 'ok' : 'red') + '">' + (p.status === 'Aktif' ? 'Masuk' : 'Keluar') + '</span><br><span class="muted small">' + tglID(p.tgl) + '</span></span></button>').join('') || '<div class="empty">Belum ada.</div>', { cls: 'flush' });
+      // 4.4: 8 mutasi terakhir menurut TANGGAL DICATAT (dari riwayat aktivitas); bila belum ada riwayat → menurut tanggal berlaku seperti dulu
+      (rm && rm.items.length ? acc('Mutasi terbaru', rm.items.length + ' terakhir dicatat', rm.items.map(barisMutasi).join('') +
+        '<button class="row" id="b-rmut"><span class="m"><span class="t1">Lihat semua mutasi</span><span class="t2" style="display:block">Saring per bulan dicatat, kelompok, kecamatan</span></span><span class="chev"></span></button>', { cls: 'flush', ikon: ['mutasi', 'ungu'] })
+      : acc('Mutasi terbaru', b.terbaru.length + ' terakhir · menurut tanggal berlaku',
+        b.terbaru.map(p => '<button class="row" data-id="' + esc(p.id) + '"><span class="m"><span class="t1" style="display:block">' + esc(p.nama) + '</span><span class="t2" style="display:block">' + esc(p.kelNama) + ' · ' + lokTeks(p) + '</span></span><span class="e"><span class="b ' + (p.status === 'Aktif' ? 'ok' : 'red') + '">' + (p.status === 'Aktif' ? 'Masuk' : 'Keluar') + '</span><br><span class="muted small">' + tglID(p.tgl) + '</span></span></button>').join('') || '<div class="empty">Belum ada.</div>', { cls: 'flush', ikon: ['mutasi', 'ungu'] }));
+    const rmb = $('#b-rmut', v); if (rmb) rmb.onclick = () => { LS.set('mutasi', 'riwayat'); go('mutasi', { mode: 'riwayat' }); };
     $('#go-lap').onclick = () => go('laporan');
     const bd = $('#b-data', v); if (bd) bd.onclick = () => go('data');
     $$('[data-aksi]', v).forEach(el => el.onclick = () => {
@@ -5667,9 +5898,49 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   async function vMutasi(v, p) {
     setTitle('Mutasi tenaga kerja');
     const mode = p.mode || LS.get('mutasi', 'masuk');
-    v.innerHTML = '<div class="seg" role="group"><button data-m="masuk" class="' + (mode === 'masuk' ? 'on' : '') + '">Masuk (Aktif)</button><button data-m="keluar" class="danger ' + (mode === 'keluar' ? 'on' : '') + '">Keluar (Nonaktif)</button></div><div id="mb" style="display:flex;flex-direction:column;gap:12px"></div>';
+    v.innerHTML = '<div class="seg" role="group"><button data-m="masuk" class="' + (mode === 'masuk' ? 'on' : '') + '">Masuk</button><button data-m="keluar" class="danger ' + (mode === 'keluar' ? 'on' : '') + '">Keluar</button><button data-m="riwayat" class="' + (mode === 'riwayat' ? 'on' : '') + '">Riwayat</button></div><div id="mb" style="display:flex;flex-direction:column;gap:12px"></div>';
     $$('[data-m]', v).forEach(b => b.onclick = () => { LS.set('mutasi', b.dataset.m); S.params = { mode: b.dataset.m }; render(); });
-    if (mode === 'masuk') masuk($('#mb', v)); else keluar($('#mb', v));
+    if (mode === 'masuk') masuk($('#mb', v)); else if (mode === 'riwayat') riwayatMutasi($('#mb', v), p); else keluar($('#mb', v));
+  }
+
+  // ---------- 4.4 (3 Des 2026): Riwayat mutasi — semua masuk/keluar, disaring per bulan DICATAT ----------
+  function barisMutasi(m) {
+    return '<button class="row mut-row" data-id="' + esc(m.id) + '"><span class="m"><span class="t1" style="display:block">' + esc(m.nama) + '</span>' +
+      '<span class="t2" style="display:block">' + esc(m.kelNama) + ' · ' + lokTeks(m) + '</span>' +
+      '<span class="t2 mut-tgl" style="display:block">berlaku ' + tglID(m.berlaku) + ' · dicatat ' + waktuID(m.dicatat) + (m.ket && m.jenis === 'Keluar' ? ' · ' + esc(m.ket) : '') + '</span></span>' +
+      '<span class="e"><span class="b ' + (m.jenis === 'Masuk' ? 'ok' : 'red') + '">' + m.jenis + '</span></span></button>';
+  }
+  async function riwayatMutasi(el, p) {
+    const f = Object.assign({ bulan: thisMonth(), jenis: '', kel: '', kec: '', q: '' }, LS.get('rmut', {}), p.rmut || {});
+    const muat = async () => {
+      $('#rm-list', el).innerHTML = '<div class="empty">Memuat…</div>';
+      let r;
+      try { r = await api('riwayatMutasi', Object.assign({}, f, { limit: f.batas || 200 })); } catch (e) { $('#rm-list', el).innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; return; }
+      const bln = r.bulan.slice();
+      if (f.bulan && !bln.some(b => b.bulan === f.bulan)) bln.unshift({ bulan: f.bulan, masuk: 0, keluar: 0 });
+      $('#rm-bln', el).innerHTML = '<option value="">Semua bulan</option>' + bln.map(b => '<option value="' + b.bulan + '"' + (b.bulan === f.bulan ? ' selected' : '') + '>' +
+        esc(blnID(b.bulan)) + ' · ' + b.masuk + ' masuk, ' + b.keluar + ' keluar</option>').join('');
+      $('#rm-ring', el).innerHTML = '<b>' + num(r.total) + '</b> mutasi' + (f.bulan ? ' dicatat ' + esc(blnID(f.bulan)) : '') + ' · <span style="color:var(--ok)">' + num(r.jumlah.masuk) + ' masuk</span> · <span style="color:var(--danger)">' + num(r.jumlah.keluar) + ' keluar</span>';
+      $('#rm-list', el).innerHTML = r.items.length ? r.items.map(barisMutasi).join('') + (r.total > r.items.length ? '<button class="btn ghost block" id="rm-lagi">Tampilkan lagi (' + num(r.total - r.items.length) + ')</button>' : '')
+        : '<div class="empty">Tidak ada mutasi' + (f.bulan ? ' yang dicatat di ' + esc(blnID(f.bulan)) : '') + '.</div>';
+      $$('[data-id]', $('#rm-list', el)).forEach(b => b.onclick = () => go('detail', { id: b.dataset.id }));
+      const lagi = $('#rm-lagi', el); if (lagi) lagi.onclick = () => { f.batas = (f.batas || 200) + 300; muat(); };
+    };
+    const simpan = () => { LS.set('rmut', { bulan: f.bulan, jenis: f.jenis, kel: f.kel, kec: f.kec }); f.batas = 200; muat(); };
+    el.innerHTML = '<div class="card pad mut-saring">' +
+      '<div class="field" style="margin:0"><label for="rm-bln">Bulan dicatat</label><select id="rm-bln"><option>' + esc(blnID(f.bulan) || 'Semua bulan') + '</option></select></div>' +
+      '<div class="chips" id="rm-jenis" style="margin-top:10px">' + [['', 'Semua'], ['Masuk', 'Masuk'], ['Keluar', 'Keluar']].map(x => '<button class="chip' + (f.jenis === x[0] ? ' on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+      '<div class="row2" style="margin-top:10px"><select id="rm-kel" aria-label="Kelompok">' + opt(K().map(k => ({ v: k.kode, t: k.nama })), f.kel, 'Semua kelompok') + '</select>' +
+      '<select id="rm-kec" aria-label="Kecamatan">' + opt(W().kecamatan, f.kec, 'Semua kecamatan') + '</select></div>' +
+      '<input type="search" id="rm-q" placeholder="Cari nama atau desa…" value="' + esc(f.q) + '" style="margin-top:10px">' +
+      '<p class="small muted" style="margin:8px 0 0">Tanggal <b>dicatat</b> = saat mutasi dikerjakan di aplikasi; tanggal <b>berlaku</b> = tanggal masuk/nonaktif peserta. Mutasi yang diubah langsung di spreadsheet atau sebelum ada riwayat aktivitas tidak tercatat di sini.</p></div>' +
+      '<div class="small" id="rm-ring" style="margin:12px 4px 6px"></div><div class="card flush" id="rm-list"></div>';
+    $('#rm-bln', el).onchange = e => { f.bulan = e.target.value; simpan(); };
+    $('#rm-kel', el).onchange = e => { f.kel = e.target.value; simpan(); };
+    $('#rm-kec', el).onchange = e => { f.kec = e.target.value; simpan(); };
+    $('#rm-q', el).oninput = debounce(e => { f.q = e.target.value; f.batas = 200; muat(); }, 300);
+    $$('#rm-jenis .chip', el).forEach(c => c.onclick = () => { f.jenis = c.dataset.v; $$('#rm-jenis .chip', el).forEach(x => x.classList.toggle('on', x === c)); simpan(); });
+    muat();
   }
 
   function masuk(el) {
@@ -5817,7 +6088,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       acc('3 · Periode', '<span id="t-ps"></span>',
         '<div class="seg" id="t-per"><button data-p="Bulanan" class="' + (per === 'Bulanan' ? 'on' : '') + '">Bulanan</button><button data-p="Triwulan" class="' + (per === 'Triwulan' ? 'on' : '') + '">Triwulan</button></div>' +
         '<div class="field"><label for="t-bln" id="t-bl">Bulan</label><input type="month" id="t-bln" value="' + (LS.get('bulanTagihan', thisMonth())) + '"></div>' +
-        '<div class="note info" id="t-info"></div>', { open: !T }) +
+        '<div class="note info" id="t-info"></div><div id="t-fix"></div>', { open: !T }) +
       '<button class="btn p block" id="t-go">Buat tagihan</button>' +
       '<div id="t-res" class="tumpuk"></div>' +
       acc('Lampiran triwulan', 'Rincian per peserta, 3 bulan · kelompok sama dengan pilihan di atas',
@@ -5837,6 +6108,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       $('#t-info', v).textContent = p === 'Bulanan'
         ? 'Saldo dari sheet IBR' + (ibr && ibr.lastImport ? ' (impor ' + waktuID(ibr.lastImport.at) + ')' : '') + '. Juga membuat sheet Trf Bank Jatim (bagian PU & BPU).'
         : 'Saldo dari sheet "arsip saldo ibr" untuk 3 bulan. Setelah itu ditawarkan membuat Lampiran Triwulan.';
+      kotakFix($('#t-fix', v), p, b);
     };
     $$('#t-per button', v).forEach(b => b.onclick = () => { $$('#t-per button', v).forEach(x => x.classList.toggle('on', x === b)); ps(); });
     $('#t-bln', v).onchange = ps; ps();
@@ -5911,19 +6183,98 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     hitung();
   }
 
+  /* ---------- 4.4 (3 Des 2026): bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya ----------
+     Triwulan (bulan 1–3) dan Bulanan Maret/Juni/September/Desember: Excel tagihan BULANAN MyTagihan yang sudah fix
+     (sudah ditagihkan & dibayar). Boleh beberapa file per bulan (mis. per kelompok). Dibaca di perangkat, dikirim ke mesin
+     sebagai angka per NPP (TK, iuran, saldo, total); file tidak disimpan. */
+  function tambahBulan(ym, n) { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+  function bulanWajibFix(periode, bulan) {
+    if (!bulan) return [];
+    if (periode === 'Triwulan') return [bulan, tambahBulan(bulan, 1)];
+    return Number(bulan.slice(5)) % 3 === 0 ? [tambahBulan(bulan, -2), tambahBulan(bulan, -1)] : [];
+  }
+  function angkaSel(v) {
+    if (typeof v === 'number') return v;
+    const t = String(v == null ? '' : v).replace(/[^\d,.\-]/g, '');
+    if (!t) return 0;
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0;
+    if (/^-?\d+,\d+$/.test(t)) return parseFloat(t.replace(',', '.')) || 0;
+    return parseFloat(t.replace(/,/g, '')) || 0;
+  }
+  /** Baca Excel tagihan bulanan MyTagihan (lembar "Tagihan"): bulan dari baris "PERIODE …", angka per NPP. */
+  function bacaTagihanFix(rows, nama) {
+    const teks = v => String(v == null ? '' : v).trim();
+    let bulan = '', tri = false, h = -1;
+    for (let i = 0; i < Math.min(rows.length, 15); i++) {
+      const r = rows[i].map(teks), gab = r.join(' ').toUpperCase();
+      const m = gab.match(/PERIODE\s+([A-Z]+)\s+(\d{4})(\s+S\.?\s?D)?/);
+      if (m && !bulan) { const bi = BULAN.findIndex(b => b.toUpperCase() === m[1]); if (bi >= 0) bulan = m[2] + '-' + pad(bi + 1); if (m[3]) tri = true; }
+      if (h < 0 && r.indexOf('NPP') >= 0 && r.some(x => /^total tagihan$/i.test(x))) h = i;
+    }
+    if (h < 0) throw new Error(nama + ': bukan file tagihan MyTagihan (kolom NPP / Total Tagihan tidak ditemukan).');
+    const hd = rows[h].map(teks), ix = t => hd.findIndex(x => x.toLowerCase() === t);
+    if (tri || hd.some(x => / TK$/.test(x) && x !== 'Jumlah TK')) throw new Error(nama + ': ini tagihan triwulan. Unggah tagihan BULANAN yang sudah fix.');
+    if (!bulan) throw new Error(nama + ': bulan tagihan (baris "PERIODE …") tidak terbaca.');
+    const c = { npp: ix('npp'), nama: ix('nama badan usaha'), tk: ix('jumlah tk'), iuran: ix('iuran'), saldo: ix('saldo iuran'), total: ix('total tagihan') };
+    if (c.tk < 0 || c.iuran < 0) throw new Error(nama + ': kolom Jumlah TK / Iuran tidak ditemukan.');
+    const npp = {}; let n = 0, total = 0, iuran = 0;
+    for (let i = h + 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (c.nama >= 0 && /^total keseluruhan$/i.test(teks(r[c.nama]))) break;
+      const k = teks(r[c.npp]).replace(/\D/g, '');
+      if (!/^\d{5,12}$/.test(k)) continue;
+      const o = { tk: Math.round(angkaSel(r[c.tk])), iuran: Math.round(angkaSel(r[c.iuran])), saldo: c.saldo >= 0 ? Math.round(angkaSel(r[c.saldo])) : 0, total: c.total >= 0 ? Math.round(angkaSel(r[c.total])) : 0 };
+      if (!npp[k]) n++;
+      npp[k] = o; total += o.total; iuran += o.iuran;
+    }
+    if (!n) throw new Error(nama + ': tidak ada baris NPP.');
+    return { bulan, npp, n, total, iuran, file: nama };
+  }
+  function kotakFix(box, periode, bulan) {
+    if (!box) return;
+    const wajib = bulanWajibFix(periode, bulan);
+    if (!wajib.length) { box.innerHTML = ''; return; }
+    S.tgFix = S.tgFix || {};
+    box.innerHTML = '<div class="kotak-fix"><div class="t1"><b>Wajib: tagihan fix ' + wajib.map(blnID).join(' & ') + '</b></div>' +
+      '<p class="small muted" style="margin:4px 0 8px">' + (periode === 'Triwulan' ? 'Rincian triwulan memakai angka dua bulan ini apa adanya.' : 'Bulan terakhir triwulan.') +
+      ' Unggah Excel tagihan <b>bulanan</b> yang sudah ditagihkan & dibayar (boleh beberapa file, mis. per kelompok). Kekurangan iuran (hitung ulang dengan data peserta terbaru) ditambahkan ke tagihan ini; kelebihan tidak dikurangkan karena dikembalikan sistem lewat IBR.</p>' +
+      wajib.map(b => { const f = S.tgFix[b] || []; return '<div class="fix-bln ' + (f.length ? 'ok' : '') + '"><span class="fix-tanda">' + (f.length ? '✓' : '!') + '</span><span class="m"><b>' + esc(blnID(b)) + '</b><br><span class="small muted">' +
+        (f.length ? f.map(x => esc(x.file) + ' · ' + num(x.n) + ' NPP · ' + rp(x.total)).join('<br>') : 'Belum diunggah') + '</span></span>' + (f.length ? '<button class="link" data-fixhapus="' + b + '">Hapus</button>' : '') + '</div>'; }).join('') +
+      '<label class="btn block" for="t-fixf" style="margin-top:8px">Pilih file tagihan fix (.xlsx)</label><input type="file" id="t-fixf" accept=".xlsx,.csv" multiple hidden></div>';
+    $$('[data-fixhapus]', box).forEach(x => x.onclick = () => { delete S.tgFix[x.dataset.fixhapus]; kotakFix(box, periode, bulan); });
+    $('#t-fixf', box).onchange = async e => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      for (const f of files) {
+        try {
+          const rows = await M3.bacaTabel(f, 'Tagihan');
+          const t = bacaTagihanFix(rows, f.name);
+          if (wajib.indexOf(t.bulan) < 0) { toast(f.name + ' adalah tagihan ' + blnID(t.bulan) + ', bukan ' + wajib.map(blnID).join(' / ') + '.', 'err'); continue; }
+          const daftar = (S.tgFix[t.bulan] || []).filter(x => x.file !== t.file);
+          daftar.push(t); S.tgFix[t.bulan] = daftar;
+          toast(blnID(t.bulan) + ': ' + num(t.n) + ' NPP terbaca dari ' + f.name);
+        } catch (err) { toast(err.message, 'err'); }
+      }
+      kotakFix(box, periode, bulan);
+    };
+  }
   async function buatTagihan(kel, periode, bulan) {
     if (!kel.length) return toast('Pilih minimal satu kelompok.', 'err');
     if (!bulan) return toast('Pilih bulan.', 'err');
+    const wajib = bulanWajibFix(periode, bulan), belum = wajib.filter(b => !(S.tgFix && S.tgFix[b] && S.tgFix[b].length));
+    if (belum.length) { const a = $('#t-fix'); if (a) a.scrollIntoView({ block: 'center' }); return toast('Unggah dulu tagihan fix ' + belum.map(blnID).join(' dan ') + '.', 'err'); }
+    const fix = [].concat.apply([], wajib.map(b => S.tgFix[b].map(f => ({ bulan: b, file: f.file, npp: f.npp }))));
     const kecuali = nppKecuali(kel), nSemua = S.tgNpp && kecuali ? S.tgNpp.kelompok.reduce((a, g) => a + g.npp.length, 0) : 0;
     if (kecuali && nSemua && kecuali.length === nSemua) return toast('Semua NPP tidak dicentang. Centang minimal satu NPP di bagian 2.', 'err');
     const ok = await confirmBox({ title: 'Buat tagihan ' + periode.toLowerCase() + '?', ok: 'Buat tagihan',
       body: '<dl class="kv"><dt>Kelompok</dt><dd>' + esc(kel.map(kelNama).join(', ')) + '</dd>' +
         (kecuali ? '<dt>NPP</dt><dd>' + num(nSemua - kecuali.length) + ' ikut surat' + (kecuali.length ? ' · ' + num(kecuali.length) + ' tidak dicentang' : '') + '</dd>' : '') +
-        '<dt>Mulai</dt><dd>' + blnID(bulan) + (periode === 'Triwulan' ? ' (3 bulan)' : '') + '</dd></dl><p class="small muted">Isi sheet Tagihan' + (periode === 'Bulanan' ? ' dan Trf Bank Jatim' : '') + ' diganti dengan hasil baru.</p>' });
+        '<dt>Mulai</dt><dd>' + blnID(bulan) + (periode === 'Triwulan' ? ' (3 bulan)' : '') + '</dd>' +
+        (wajib.length ? '<dt>Tagihan fix</dt><dd>' + wajib.map(b => blnID(b) + ' (' + S.tgFix[b].map(f => num(f.n) + ' NPP').join(' + ') + ')').join(' · ') + '</dd>' : '') + '</dl><p class="small muted">Isi sheet Tagihan' + (periode === 'Bulanan' ? ' dan Trf Bank Jatim' : '') + ' diganti dengan hasil baru.</p>' });
     if (!ok) return;
     busy('Menghitung tagihan…');
     let r;
-    try { r = await api('buatTagihan', { periode, bulan, kelompok: kel, kecuali }); } catch (e) { return fail(e); }
+    try { r = await api('buatTagihan', { periode, bulan, kelompok: kel, kecuali, fix }); } catch (e) { return fail(e); }
     busy(false);
     S.tagihan = Object.assign(r, { archive: null, lampiran: false });
     S.tgUbah = {}; S.tgNpp = null; // centang sudah tersimpan di kolom "Tagih Surat"
@@ -5992,6 +6343,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     info.push(['Total tagihan', rp(T.totals.total)]);
     if (T.terbilang) info.push(['Terbilang', T.terbilang.charAt(0).toUpperCase() + T.terbilang.slice(1)]);
     if (T.periode === 'Triwulan') info.push(['Catatan', 'Jumlah TK memakai bulan terakhir triwulan; Iuran sudah dikurangi keringanan.']);
+    ((T.penyesuaian && T.penyesuaian.catatan) || []).forEach(c => info.push(['Penyesuaian', c])); // 4.4
     info.forEach(([k, v]) => {
       const b = d.bungkus(v, d.lebarIsi - 80, 8, false);
       d.ruang(b.length * 10 + 2);
@@ -6001,7 +6353,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     });
   }
   function pdfTagihan(T) {
-    const tri = T.periode === 'Triwulan', ker = T.totals.ker > 0;
+    const tri = T.periode === 'Triwulan', ker = T.totals.ker > 0, pn = (T.totals.peny || 0) > 0; // 4.4: kolom kekurangan bln lalu
     const d = new M3.Pdf({ arah: 'P' });
     judulPdf(d, [{ t: T.judul || 'Tagihan Iuran Pemerintah Desa dan BPD Kab. Pamekasan', uk: 13, tebal: true }, { t: 'PERIODE ' + T.title, uk: 10.5, tebal: true }, { t: 'Kelompok: ' + T.kelompokNama, uk: 8, warna: '#4f4655' }]);
     let kolom, isi;
@@ -6009,21 +6361,22 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     if (!tri) {
       kolom = [{ judul: 'No', lebar: 22, rata: 'tengah' }, { judul: 'NPP', lebar: 48, rata: 'tengah' }, { judul: 'Nama Badan Usaha', lebar: 0, bungkus: 2 }, { judul: 'Prog', lebar: 26, rata: 'tengah' }, { judul: 'TK', lebar: 26, rata: 'kanan' }]
         .concat(ker ? [{ judul: 'Iuran Normal', lebar: 58, rata: 'kanan' }, { judul: 'Keringanan', lebar: 54, rata: 'kanan' }] : [],
-          [{ judul: 'Iuran', lebar: 60, rata: 'kanan' }, { judul: 'Saldo Iuran', lebar: 54, rata: 'kanan' }, { judul: 'Total Tagihan', lebar: 64, rata: 'kanan' }]);
-      isi = (no, r) => { const m = r.months[0]; return [no, r.npp, r.nama, r.program, N(m.tk)].concat(ker ? [N(m.normal), N(m.ker)] : [], [N(m.net), N(m.saldo), N(r.total)]); };
+          [{ judul: 'Iuran', lebar: 60, rata: 'kanan' }, { judul: 'Saldo Iuran', lebar: 54, rata: 'kanan' }], pn ? [{ judul: 'Kurang bln lalu', lebar: 54, rata: 'kanan' }] : [], [{ judul: 'Total Tagihan', lebar: 64, rata: 'kanan' }]);
+      isi = (no, r) => { const m = r.months[0]; return [no, r.npp, r.nama, r.program, N(m.tk)].concat(ker ? [N(m.normal), N(m.ker)] : [], [N(m.net), N(m.saldo)], pn ? [N(r.peny || 0)] : [], [N(r.total)]); };
     } else {
       const bl = T.months.map(ym => BLN[Number(ym.slice(5)) - 1]);
       kolom = [{ judul: 'No', lebar: 18, rata: 'tengah' }, { judul: 'NPP', lebar: 42, rata: 'tengah' }, { judul: 'Nama Badan Usaha', lebar: 0, bungkus: 3 }, { judul: 'Prog', lebar: 22, rata: 'tengah' }];
       bl.forEach(b => kolom.push({ judul: b + ' TK', lebar: 20, rata: 'kanan' }, { judul: b + ' Iuran', lebar: 42, rata: 'kanan' }, { judul: b + ' Saldo', lebar: 34, rata: 'kanan' }));
       if (ker) kolom.push({ judul: 'Kering-anan', lebar: 38, rata: 'kanan' });
+      if (pn) kolom.push({ judul: 'Kurang bln lalu', lebar: 42, rata: 'kanan' });
       kolom.push({ judul: 'Total Tagihan', lebar: 50, rata: 'kanan' });
-      isi = (no, r) => { const a = [no, r.npp, r.nama, r.program]; let k = 0; r.months.forEach(m => { a.push(N(m.tk), N(m.net), N(m.saldo)); k += m.ker; }); if (ker) a.push(N(k)); a.push(N(r.total)); return a; };
+      isi = (no, r) => { const a = [no, r.npp, r.nama, r.program]; let k = 0; r.months.forEach(m => { a.push(N(m.tk), N(m.net), N(m.saldo)); k += m.ker; }); if (ker) a.push(N(k)); if (pn) a.push(N(r.peny || 0)); a.push(N(r.total)); return a; };
     }
     const sub = (label, rows, s) => {
-      if (!tri) return [ '', '', label, '', N(s.tk) ].concat(ker ? [N(s.normal), N(s.ker)] : [], [N(s.net), N(s.saldo), N(s.total)]);
+      if (!tri) return [ '', '', label, '', N(s.tk) ].concat(ker ? [N(s.normal), N(s.ker)] : [], [N(s.net), N(s.saldo)], pn ? [N(s.peny || 0)] : [], [N(s.total)]);
       const a = ['', '', label, ''];
       for (let i = 0; i < 3; i++) { let tk = 0, net = 0, sal = 0; rows.forEach(r => { tk += r.months[i].tk; net += r.months[i].net; sal += r.months[i].saldo; }); a.push(N(tk), N(net), N(sal)); }
-      if (ker) a.push(N(s.ker)); a.push(N(s.total)); return a;
+      if (ker) a.push(N(s.ker)); if (pn) a.push(N(s.peny || 0)); a.push(N(s.total)); return a;
     };
     const baris = []; let no = 0;
     T.groups.forEach(g => {
@@ -6097,6 +6450,20 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     } catch (e) { fail(e); }
   }
 
+  /** 4.4: kekurangan (ditagihkan) & kelebihan (lewat IBR) dari tagihan fix 2 bulan sebelumnya. */
+  function kartuPenyesuaian(T) {
+    const P = T.penyesuaian;
+    if (!P) return '';
+    const bl = P.wajib.map(blnID).join(' & ');
+    const baris = x => '<div class="row" style="cursor:default"><span class="m"><span class="t1" style="display:block">' + esc(x.nama) + '</span><span class="t2" style="display:block">NPP ' + esc(x.npp) + ' · ' + esc(blnID(x.bulan)) +
+      ' · TK ' + num(x.tkFix) + ' → ' + num(x.tkHitung) + (x.adaDiFile ? '' : ' · tidak ada di tagihan fix') + '</span></span><b class="num" style="color:var(--' + (x.selisih > 0 ? 'danger' : 'ok') + ')">' + (x.selisih > 0 ? '+' : '−') + ' ' + rp(Math.abs(x.selisih)) + '</b></div>';
+    return acc('Penyesuaian ' + esc(bl), 'Kekurangan +' + rp(P.totKurang) + ' ditagihkan' + (P.totLebih ? ' · kelebihan ' + rp(P.totLebih) + ' lewat IBR' : ''),
+      (P.catatan || []).map(c => '<p class="small" style="margin:0">' + esc(c) + '</p>').join('') +
+      (P.kekurangan.length ? '<div class="sec">Kekurangan · ditambahkan ke tagihan ini</div><div class="card flush">' + P.kekurangan.slice(0, 40).map(baris).join('') + '</div>' : '<p class="small muted" style="margin:0">Tidak ada kekurangan.</p>') +
+      (P.kelebihan.length ? '<div class="sec">Kelebihan · tidak dikurangkan (dikembalikan sistem sebagai IBR)</div><div class="card flush">' + P.kelebihan.slice(0, 40).map(baris).join('') + '</div>' : '') +
+      (P.nKurang + P.nLebih > 80 ? '<p class="small muted" style="margin:0">Daftar lengkap ada di lembar "Penyesuaian" file Excel.</p>' : '') +
+      (P.file && P.file.length ? '<p class="small muted" style="margin:0">File tagihan fix: ' + esc(P.file.join(', ')) + '</p>' : ''), { ikon: ['tagihan', 'hijau'], open: true });
+  }
   function hasilTagihan(el, T) {
     const tri = T.periode === 'Triwulan';
     const lbl = i => { const [y, m] = T.months[i].split('-'); return BLN[Number(m) - 1] + ' ' + y; };
@@ -6109,13 +6476,14 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       acc('Ringkasan', 'Normal ' + rp(T.totals.normal) + (T.totals.ker ? ' · keringanan −' + rp(T.totals.ker) : '') + ' · saldo −' + rp(T.totals.saldo),
         '<dl class="kv"><dt>Iuran normal</dt><dd>' + rp(T.totals.normal) + '</dd><dt>Keringanan</dt><dd>− ' + rp(T.totals.ker) + '</dd><dt>Saldo IJT</dt><dd>− ' + rp(T.totals.saldo) + '</dd><dt>Program 2P / 3P / 4P</dt><dd>' + T.program['2P'] + ' / ' + T.program['3P'] + ' / ' + T.program['4P'] + '</dd><dt>Peserta Bebas JP</dt><dd>' + T.bebasJP + '</dd>' +
         T.keringanan.map(k => '<dt>' + esc(k.nama) + '</dt><dd>− ' + rp(k.total) + '</dd>').join('') + '</dl>' + (tri ? '<p class="small muted">Jumlah TK memakai bulan terakhir triwulan.</p>' : '')) +
+      kartuPenyesuaian(T) + // 4.4: bulan terakhir triwulan
       ((T.dikeluarkan || []).length ? acc('Tidak ikut surat tagihan', num(T.dikeluarkan.length) + ' NPP · ditagih satu per satu (LENSA PK › Hari ini)',
         T.dikeluarkan.slice(0, 60).map(n => '<div class="row" style="cursor:default"><span class="m"><span class="t1" style="display:block">' + (n.desa ? esc(n.desa) + ' · ' + esc(n.kec) : 'Kecamatan ' + esc(n.kec)) +
           '</span><span class="t2" style="display:block">' + esc(n.kelNama) + ' · NPP ' + esc(n.npp) + '</span></span></div>').join('') +
         (T.dikeluarkan.length > 60 ? '<div class="empty">' + (T.dikeluarkan.length - 60) + ' NPP lainnya ada di lembar "Tidak ikut surat" file Excel.</div>' : ''), { cls: 'flush' }) : '') +
       T.groups.map((g, gi) => acc(esc(g.nama), num(g.rows.length) + ' NPP · ' + num(g.sub.tk) + ' TK · <b class="num" style="color:var(--ink)">' + rp(g.sub.total) + '</b>',
         g.rows.slice(0, 40).map((r, i) => '<button class="row" data-g="' + gi + '" data-i="' + i + '"><span class="m"><span class="t1" style="display:block">' + (r.desa ? lokTeks(r) : 'Kecamatan ' + esc(r.kec)) + '</span><span class="t2" style="display:block">NPP ' + esc(r.npp) + ' · ' + esc(r.program) + ' · ' + r.months[r.months.length - 1].tk + ' TK</span></span><b class="num">' + rp(r.total) + '</b></button>').join('') +
-        (g.rows.length > 40 ? '<div class="empty">' + (g.rows.length - 40) + ' NPP lainnya ada di sheet Tagihan.</div>' : ''), { cls: 'flush', end: '<span class="b ' + (g.jenis === 'BPU' ? 'bpu' : 'pu') + '">' + g.jenis + '</span>' })).join('');
+        (g.rows.length > 40 ? '<div class="empty">' + (g.rows.length - 40) + ' NPP lainnya ada di sheet Tagihan.</div>' : ''), { cls: 'flush', ikon: ['kelompok', 'ungu'], end: '<span class="b ' + (g.jenis === 'BPU' ? 'bpu' : 'pu') + '">' + g.jenis + '</span>' })).join('');
     $$('[data-pdf]', el).forEach(b => b.onclick = () => pdfLokal(b.dataset.pdf, T));
     const xl = $('#t-xl', el); if (xl) xl.onclick = () => unduhExcelTagihan(T);
     const ars = $('#t-ars', el); if (ars) ars.onclick = () => arsipTagihan(true);
@@ -6124,7 +6492,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       sheet('<h2>' + esc(r.nama) + '</h2><dl class="kv"><dt>NPP</dt><dd>' + esc(r.npp) + '</dd><dt>Program</dt><dd>' + esc(r.program) + '</dd></dl>' +
         '<div class="scroll-x"><table class="tbl"><tr><th>Bulan</th><th>TK</th><th>Normal</th><th>Keringanan</th><th>Saldo</th></tr>' +
         r.months.map((m, i) => '<tr><td>' + lbl(i) + '</td><td>' + m.tk + (m.bjp ? ' <span class="b warn">' + m.bjp + ' bebas JP</span>' : '') + '</td><td>' + num(m.normal) + '</td><td>' + num(m.ker) + '</td><td>' + num(m.saldo) + '</td></tr>').join('') +
-        '</table></div><div class="hero-total"><div class="l">Total tagihan</div><div class="v">' + rp(r.total) + '</div></div><button class="btn block" data-close>Tutup</button>');
+        '</table></div>' + (r.peny ? '<dl class="kv"><dt>Kekurangan bulan lalu</dt><dd>+ ' + rp(r.peny) + '</dd></dl>' : '') + '<div class="hero-total"><div class="l">Total tagihan</div><div class="v">' + rp(r.total) + '</div></div><button class="btn block" data-close>Tutup</button>');
     });
   }
 
@@ -6144,13 +6512,14 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   function xlKolom(px) { return px.map(w => Math.round(w / 7 * 10) / 10); }
 
   function lembarTagihanXl(T) {
-    const tri = T.periode === 'Triwulan', adaKer = (T.totals.ker || 0) > 0, groups = T.groups || [];
+    const tri = T.periode === 'Triwulan', adaKer = (T.totals.ker || 0) > 0, adaPeny = (T.totals.peny || 0) > 0, groups = T.groups || []; // 4.4: kekurangan bln lalu
     let heads;
-    if (!tri) heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program', 'Jumlah TK'].concat(adaKer ? ['Iuran Normal', 'Keringanan'] : [], ['Iuran', 'Saldo Iuran', 'Total Tagihan']);
+    if (!tri) heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program', 'Jumlah TK'].concat(adaKer ? ['Iuran Normal', 'Keringanan'] : [], ['Iuran', 'Saldo Iuran'], adaPeny ? ['Kekurangan bln lalu'] : [], ['Total Tagihan']);
     else {
       heads = ['No', 'NPP', 'Nama Badan Usaha', 'Program'];
       T.months.forEach(ym => { const b = xlBLN3(ym); heads.push(b + ' TK', b + ' Iuran', b + ' Saldo'); });
       if (adaKer) heads.push('Keringanan');
+      if (adaPeny) heads.push('Kekurangan bln lalu');
       heads.push('Total Tagihan');
     }
     const W = heads.length, huruf = KitTulisXlsx.huruf, baris = [], gabung = [];
@@ -6170,18 +6539,20 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     };
     let no = 0;
     const lineOf = r => {
-      if (!tri) { const m = r.months[0]; return [++no, r.npp, r.nama, r.program, m.tk].concat(adaKer ? [m.normal, m.ker] : [], [m.net, m.saldo, r.total]); }
+      if (!tri) { const m = r.months[0]; return [++no, r.npp, r.nama, r.program, m.tk].concat(adaKer ? [m.normal, m.ker] : [], [m.net, m.saldo], adaPeny ? [r.peny || 0] : [], [r.total]); }
       const row = [++no, r.npp, r.nama, r.program]; let ker = 0;
       r.months.forEach(m => { row.push(m.tk, m.net, m.saldo); ker += m.ker; });
       if (adaKer) row.push(ker);
+      if (adaPeny) row.push(r.peny || 0);
       row.push(r.total);
       return row;
     };
     const subOf = (label, rows, sub) => {
-      if (!tri) return ['', '', label, '', sub.tk].concat(adaKer ? [sub.normal, sub.ker] : [], [sub.net, sub.saldo, sub.total]);
+      if (!tri) return ['', '', label, '', sub.tk].concat(adaKer ? [sub.normal, sub.ker] : [], [sub.net, sub.saldo], adaPeny ? [sub.peny || 0] : [], [sub.total]);
       const row = ['', '', label, ''];
       for (let i = 0; i < T.months.length; i++) { let tk = 0, net = 0, sal = 0; rows.forEach(r => { tk += r.months[i].tk; net += r.months[i].net; sal += r.months[i].saldo; }); row.push(tk, net, sal); }
       if (adaKer) row.push(sub.ker);
+      if (adaPeny) row.push(sub.peny || 0);
       row.push(sub.total);
       return row;
     };
@@ -6211,6 +6582,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     (T.keringanan || []).forEach(k => cat.push(['Keringanan', k.nama + ': Rp' + Math.round(k.total).toLocaleString('id-ID')]));
     if (T.terbilang) cat.push(['Terbilang', T.terbilang]);
     if (tri) cat.push(['Catatan', 'Jumlah TK memakai bulan terakhir triwulan; kolom Iuran sudah dikurangi keringanan']);
+    ((T.penyesuaian && T.penyesuaian.catatan) || []).forEach(c => cat.push(['Penyesuaian', c]));
     if ((T.dikeluarkan || []).length) cat.push(['Tidak ikut surat', T.dikeluarkan.length + ' NPP tidak dicentang (lihat lembar "Tidak ikut surat")']);
     cat.forEach(c => baris.push([null, { v: c[0], s: { b: true } }, { v: c[1], s: { i: true } }]));
     const lebar = [40, 110, 300, 70]; for (let c = 5; c <= W; c++) lebar.push(tri ? 90 : 110);
@@ -6257,10 +6629,25 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     return { nama: 'Tidak ikut surat', kolom: xlKolom([40, 100, 150, 130, 150, 300]), baris: baris, beku: 3 };
   }
 
-  /** Buku Excel tagihan: Tagihan (+ Trf Bank Jatim bila bulanan) (+ Tidak ikut surat). */
+  /** 4.4: rincian penyesuaian (kekurangan ditagihkan, kelebihan lewat IBR) per NPP per bulan. */
+  function lembarPenyesuaianXl(T) {
+    const P = T.penyesuaian, heads = ['No', 'NPP', 'Nama Badan Usaha', 'Bulan', 'TK fix', 'Iuran fix', 'TK hitung ulang', 'Iuran hitung ulang', 'Selisih', 'Keterangan'], baris = [];
+    baris.push([{ v: 'Penyesuaian tagihan fix ' + P.wajib.map(blnID).join(' & ') + ' · ' + T.title, s: { b: true, sz: 12 } }]);
+    (P.catatan || []).forEach(c => baris.push([{ v: c, s: { i: true } }]));
+    baris.push([]);
+    baris.push(heads.map(h => ({ v: h, s: xlGaya({ b: true, warna: 'FFFFFF', isi: XL_HEAD, rata: 'center', bungkus: true }) })));
+    const A = (v, f) => ({ v: Math.round(+v || 0), s: xlGaya({ rata: 'right', fmt: f || '#,##0' }) });
+    P.kekurangan.concat(P.kelebihan).forEach((x, i) => baris.push([{ v: i + 1, s: xlGaya({ rata: 'center' }) }, { v: String(x.npp), s: xlGaya({ rata: 'center', fmt: '@' }) }, { v: x.nama, s: xlGaya() },
+      { v: blnID(x.bulan), s: xlGaya() }, A(x.tkFix), A(x.iuranFix), A(x.tkHitung), A(x.iuranHitung), A(x.selisih),
+      { v: x.selisih > 0 ? 'Kekurangan · ditagihkan bulan ini' + (x.adaDiFile ? '' : ' (tidak ada di tagihan fix)') : 'Kelebihan · lewat IBR, tidak dikurangkan', s: xlGaya() }]));
+    return { nama: 'Penyesuaian', kolom: xlKolom([40, 100, 280, 110, 70, 110, 90, 120, 110, 260]), baris: baris, beku: 3 + (P.catatan || []).length + 1 };
+  }
+
+  /** Buku Excel tagihan: Tagihan (+ Trf Bank Jatim bila bulanan) (+ Penyesuaian) (+ Tidak ikut surat). */
   function bukuExcelTagihan(T) {
     const L = [lembarTagihanXl(T)];
     if (T.periode === 'Bulanan') L.push(lembarTrfXl(T));
+    if (T.penyesuaian && (T.penyesuaian.kekurangan.length || T.penyesuaian.kelebihan.length)) L.push(lembarPenyesuaianXl(T));
     if ((T.dikeluarkan || []).length) L.push(lembarKeluarXl(T));
     return KitTulisXlsx.buat(L);
   }
@@ -6378,20 +6765,23 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   // =====================================================================
   //  PENGATURAN
   // =====================================================================
+  // 4.4 (3 Des 2026): kotak berikon & berwarna, isi langsung tampil sebagai tombol (tanpa buka-tutup)
   const MENU = [
-    ['Kelompok & Iuran', 'Kelompok · NPP · Keringanan · Target', [['kelompok', 'Kelompok kepesertaan', 'Acuan upah, tarif JKK, program per kelompok'], ['npp', 'Data NPP', 'Ubah satu atau beberapa NPP sekaligus'], ['keringanan', 'Keringanan iuran', 'Per kelompok dengan periode berlaku'], ['target', 'Target per desa', 'Opsional, untuk persentase di laporan']]],
-    ['Peserta', 'Bebas JP · Impor', [['bebasjp', 'Bebas JP (usia pensiun)', 'JP tidak ditagih, JHT tetap'], ['impornpp', 'Impor massal per NPP', 'PDF Daftar Upah TK dari sistem · NPP baru otomatis'], ['impor', 'Impor peserta', 'Template Excel + pemeriksaan per baris']]],
-    ['Tagihan & Bank', 'Batas JP · Judul · Kode bayar · IBR', [['bank', 'Batas upah JP, judul, kode bayar', 'Berlaku untuk semua tagihan'], ['ibr', 'Data IBR (saldo iuran)', 'Impor file IBR'], ['npp-bpu', 'NPP BPU tanpa kode bayar', 'Lengkapi kode bayar Bank Jatim']]],
-    ['Dokumen & Aktivitas', 'Arsip · Riwayat & batalkan', [['arsip', 'Arsip tagihan di Drive', 'Perlu sinyal'], ['riwayat', 'Riwayat aktivitas', 'Batalkan perubahan sampai 30 hari']]],
-    ['Aplikasi', 'Data & sinkron · PIN · cadangan · akses', [['data', 'Data & sinkron', 'Spreadsheet, PIN, cadangan, perangkat'], ['aplikasi', 'Akses & alamat aplikasi', 'Alamat untuk HP/komputer, tampilan Apps Script lama'], ['cache', 'Hapus cache daftar desa', 'Setelah mengubah sheet dropdown']]]
+    ['Kelompok & Iuran', 'ungu', 'kelompok', [['kelompok', 'Kelompok kepesertaan', 'Acuan upah, tarif JKK, program', 'kelompok'], ['npp', 'Data NPP', 'Ubah satu atau beberapa NPP', 'npp'], ['keringanan', 'Keringanan iuran', 'Per kelompok, berperiode', 'keringanan'], ['target', 'Target per desa', 'Untuk persentase laporan', 'target']]],
+    ['Peserta', 'biru', 'peserta', [['bebasjp', 'Bebas JP', 'Usia pensiun: JP tidak ditagih', 'bebasjp'], ['impornpp', 'Impor PDF per NPP', 'Daftar Upah TK dari sistem', 'unggah'], ['impor', 'Impor Excel peserta', 'Template + periksa per baris', 'tabel']]],
+    ['Tagihan & Bank', 'hijau', 'tagihan', [['bank', 'Batas JP, judul, kode bayar', 'Berlaku untuk semua tagihan', 'bank'], ['ibr', 'Data IBR (saldo iuran)', 'Impor file IBR', 'rp'], ['npp-bpu', 'NPP BPU tanpa kode bayar', 'Lengkapi kode Bank Jatim', 'kunciBayar']]],
+    ['Dokumen & Aktivitas', 'oranye', 'dokumen', [['arsip', 'Arsip tagihan di Drive', 'Perlu sinyal', 'arsip'], ['riwayat', 'Riwayat aktivitas', 'Batalkan sampai 30 hari', 'riwayat']]],
+    ['Aplikasi', 'abu', 'aplikasi', [['data', 'Data & sinkron', 'Spreadsheet, PIN, cadangan', 'sinkron'], ['aplikasi', 'Akses & alamat aplikasi', 'Alamat HP/komputer', 'hp'], ['cache', 'Hapus cache daftar desa', 'Setelah ubah sheet dropdown', 'hapus']]]
   ];
   async function vPengaturan(v) {
-    setTitle('Pengaturan', 'Ketuk grup untuk membuka');
-    const open = LS.get('grpOpen', 0);
-    v.innerHTML = MENU.map((g, i) => acc(g[0], g[1], g[2].map(m => '<button class="row" data-m="' + m[0] + '"><span class="m"><span class="t1" style="display:block">' + esc(m[1]) + '</span>' + (m[2] ? '<span class="t2" style="display:block">' + esc(m[2]) + '</span>' : '') + '</span><span class="chev"></span></button>').join(''), { cls: 'flush grp', open: i === open, name: 'grp' })).join('') +
+    setTitle('Pengaturan', 'Pilih menu');
+    v.innerHTML = '<div class="grp-kotak-wadah">' + MENU.map(g => {
+      const w = WARNA_GRUP[g[1]];
+      return '<section class="grp-kotak" style="--w:' + w[0] + ';--wl:' + w[1] + '"><h2 class="grp-judul">' + ikonKotak(g[2], g[1], 'grp-ikon') + '<span>' + esc(g[0]) + '</span></h2><div class="grp-tombol">' +
+        g[3].map(m => '<button class="tile" data-m="' + m[0] + '">' + ikonKotak(m[3], g[1], 'tile-ikon') + '<span class="tile-teks"><span class="tile-t">' + esc(m[1]) + '</span><span class="tile-s">' + esc(m[2]) + '</span></span></button>').join('') +
+        '</div></section>';
+    }).join('') + '</div>' +
       '<p class="small muted" style="text-align:center">MyTagihan Desa ' + esc(M3.status().versi) + ' · mesin ' + esc(S.boot.version) + ' · ' + esc(S.boot.user) + '</p>';
-    exclusive(v, 'details.grp');
-    $$('details.grp', v).forEach((d, i) => d.addEventListener('toggle', () => { if (d.open) LS.set('grpOpen', i); }));
     $$('[data-m]', v).forEach(b => b.onclick = async () => {
       const m = b.dataset.m;
       if (m === 'npp-bpu') return go('npp', { bpuTanpaKode: true });
@@ -7552,7 +7942,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   $('#kunci-atas').onclick = () => M3.kunciSekarang(); // 4.1.1: Kunci selalu terlihat (PIN wajib di MyTagihan)
   $('#menu').onclick = e => { e.stopPropagation(); bukaMenu(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const sc = $('#layer .scrim:last-child'); if (sc) sc.click(); else tutupMenu(); } });
-  window.__mt = { S, go, tab, pdfLaporan, render };
+  window.__mt = { S, go, tab, pdfLaporan, render, api }; // 4.4: api untuk uji
   M3.onStatus(renderStatus);
   M3.onStatus(() => { terapkanMenu(); if (!viewBoleh(S.view)) tab('beranda'); }); // 4.2.0 (5D): menu dari Pusat Kendali
   M3.onBerubah(segarkan);
