@@ -2093,7 +2093,9 @@ function apiAkhiriKeringanan(d) {
 // ---------------------------------------------------------------------------
 
 const SETTING_KEYS = ['BATAS_UPAH_JP', 'TTD1_JUDUL', 'TTD1_NAMA', 'TTD1_JABATAN', 'TTD2_JUDUL', 'TTD2_NAMA', 'TTD2_JABATAN',
-  'KODE_BAYAR_AWALAN', 'KODE_BAYAR_AKHIRAN', 'JUDUL_TAGIHAN', 'JUDUL_LAPORAN', 'UNIT', 'PENGGUNA'];
+  'KODE_BAYAR_AWALAN', 'KODE_BAYAR_AKHIRAN', 'JUDUL_TAGIHAN', 'JUDUL_LAPORAN', 'UNIT', 'PENGGUNA',
+  // 2.7.1 (3 Des 2026): isian surat tagihan Word yang diingat (dipakai semua perangkat)
+  'SURAT_YTH_BULANAN', 'SURAT_YTH_TRIWULAN', 'SURAT_LAMPIRAN', 'SURAT_PENGONSEP', 'SURAT_KONTAK', 'SURAT_REKENING', 'SURAT_DASAR'];
 
 function apiPengaturan() {
   const s = settings_();
@@ -5076,7 +5078,7 @@ var KitTulisXlsx = (function () {
     a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
-  var api = { VERSI: '1.0', MIME: MIME, buat: buat, unduh: unduh, huruf: huruf, crc32: crc32 };
+  var api = { VERSI: '1.1', MIME: MIME, buat: buat, unduh: unduh, huruf: huruf, crc32: crc32, zip: zip, utf8: utf8 }; // 1.1 (3 Des 2026): zip & utf8 untuk surat Word (.docx) MyTagihan 4.5
   if (typeof window !== 'undefined') window.KitTulisXlsx = api; // dipakai skrip tampilan (skrip kedua) MyTagihan
   return api;
 })();
@@ -5087,7 +5089,7 @@ var KitTulisXlsx = (function () {
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.4.1'; // 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.5.0'; // 4.5.0 (3 Des 2026): Surat tagihan Word (.docx) bulanan & triwulanan — nomor, tanggal, kontak, rekening, kode pengonsep diisi petugas (diingat di sheet pengaturan) · 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -6816,6 +6818,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       (T.tanpaNpp ? '<div class="note warn">' + num(T.tanpaNpp) + ' peserta tidak ikut tagihan karena belum punya NPP.</div>' : '') +
       '<button class="btn p block" id="t-xl">Unduh Excel (.xlsx)</button>' + // 4.3.0: dibuat di perangkat, tanpa sinyal
       '<div class="btns"><button class="btn" data-pdf="Tagihan">PDF Tagihan</button>' + (tri ? '<button class="btn" data-pdf="Lampiran Triwulan">PDF Lampiran</button>' : '<button class="btn" data-pdf="Trf Bank Jatim">PDF Trf Bank Jatim</button>') + '</div>' +
+      '<button class="btn block" id="t-surat">Surat tagihan (Word)</button>' + // 4.5.0: surat ke Sekda (bulanan) / DPMD (triwulan), bisa diedit
       (T.archive ? '<a class="btn ghost block arsip" href="' + esc(T.archive.fileUrl) + '" target="_blank" rel="noopener"><span>Buka arsip .xlsx di Drive</span><small>' + esc(T.archive.fileName) + '</small></a>' : '<button class="btn ghost block" id="t-ars">Simpan arsip .xlsx ke Drive</button>') +
       acc('Ringkasan', 'Normal ' + rp(T.totals.normal) + (T.totals.ker ? ' · keringanan −' + rp(T.totals.ker) : '') + ' · saldo −' + rp(T.totals.saldo),
         '<dl class="kv"><dt>Iuran normal</dt><dd>' + rp(T.totals.normal) + '</dd><dt>Keringanan</dt><dd>− ' + rp(T.totals.ker) + '</dd><dt>Saldo IJT</dt><dd>− ' + rp(T.totals.saldo) + '</dd><dt>Program 2P / 3P / 4P</dt><dd>' + T.program['2P'] + ' / ' + T.program['3P'] + ' / ' + T.program['4P'] + '</dd><dt>Peserta Bebas JP</dt><dd>' + T.bebasJP + '</dd>' +
@@ -6830,6 +6833,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
         (g.rows.length > 40 ? '<div class="empty">' + (g.rows.length - 40) + ' NPP lainnya ada di sheet Tagihan.</div>' : ''), { cls: 'flush', ikon: ['kelompok', 'ungu'], end: '<span class="b ' + (g.jenis === 'BPU' ? 'bpu' : 'pu') + '">' + g.jenis + '</span>' })).join('');
     $$('[data-pdf]', el).forEach(b => b.onclick = () => pdfLokal(b.dataset.pdf, T));
     const xl = $('#t-xl', el); if (xl) xl.onclick = () => unduhExcelTagihan(T);
+    const sr = $('#t-surat', el); if (sr) sr.onclick = () => formSurat(T);
     const ars = $('#t-ars', el); if (ars) ars.onclick = () => arsipTagihan(true);
     $$('[data-g]', el).forEach(b => b.onclick = () => {
       const r = T.groups[+b.dataset.g].rows[+b.dataset.i];
@@ -7002,6 +7006,261 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       KitTulisXlsx.unduh(nama, bukuExcelTagihan(T));
       toast('Excel diunduh: ' + nama);
     } catch (e) { console.error(e); toast('Excel gagal dibuat: ' + (e && e.message ? e.message : e), 'err'); }
+  }
+  // ---------- 4.5.0 (3 Des 2026): Surat tagihan Word (.docx) — bulanan & triwulanan ----------
+  // Permintaan Hafidz: surat seperti contoh SPI_TAGIHAN_DESA (bulanan ke Sekda, triwulanan ke DPMD), format Word agar bisa diedit.
+  // Diisi petugas: nomor surat (angka saja → B/<no>/<bulan tahun surat>), tanggal surat, Yth., lampiran, rekening, kontak person
+  // (nama, email, HP; maks. 2), kode pengonsep — semuanya kecuali nomor & tanggal diingat di sheet pengaturan (semua perangkat).
+  // Angka (bulan, kategori, jumlah desa, peserta, iuran, saldo, kekurangan, total nett) dari hasil tagihan. Dibuat di perangkat.
+  const SURAT_DASAR_BAWAAN = 'Menindaklanjuti Perjanjian Kerjasama antara Pemerintah Kabupaten Pamekasan dengan BPJS Ketenagakerjaan Cabang Pamekasan Nomor: PER/3/012026 Nomor: 1003.7.1/02/432.011/PKS/2026 tentang Kepesertaan Jaminan Sosial Ketenagakerjaan Bagi Pemerintahan Desa di Kabupaten Pamekasan dan berdasarkan Peraturan Bupati Pamekasan Nomor 44 Tahun 2025 tentang Fasilitasi Penyelenggaraan Program Jaminan Sosial Ketenagakerjaan di Kabupaten Pamekasan, bersama ini kami sampaikan hal-hal sebagai berikut:';
+  const SURAT_YTH_BAWAAN = { Bulanan: 'Sekretaris Daerah Kab Pamekasan', Triwulan: 'Kepala DPMD Kab Pamekasan' };
+  const KATEGORI_SURAT = [
+    { nama: 'Pemdes', frasa: 'Pemerintah Desa', cocok: k => k === 'APARAT', tetap: true },
+    { nama: 'BPD', frasa: 'BPD', cocok: k => k === 'BPD', tetap: true },
+    { nama: 'LKD', frasa: 'LKD', cocok: k => /^LKD/.test(k), tetap: true },
+    { nama: 'Lembaga Adat', frasa: 'Lembaga Adat', cocok: k => k === 'ADAT' },
+    { nama: 'Bumdes', frasa: 'Bumdes', cocok: k => k === 'BUMDES', tetap: true },
+    { nama: 'Bumdesma', frasa: 'Bumdesma', cocok: k => k === 'BUMDESMA' },
+    { nama: 'Pekerja Rentan', frasa: 'Pekerja Rentan Desa', cocok: k => k === 'RENTAN', tetap: true }
+  ];
+  const rpS = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
+  const daftarDan = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ', dan ' + a[a.length - 1];
+  function tglSurat(iso) { const [y, m, d] = String(iso || '').split('-').map(Number); return d && m ? d + ' ' + BULAN[m - 1] + ' ' + y : ''; }
+  /** "11763" → B/11763/122026 (bulan & tahun tanggal surat); isian lengkap dipakai apa adanya. */
+  function nomorSurat(isi, tgl) {
+    const t = String(isi || '').trim();
+    if (/^\d+$/.test(t) && /^\d{4}-\d{2}/.test(tgl || '')) return 'B/' + t + '/' + tgl.slice(5, 7) + tgl.slice(0, 4);
+    return t;
+  }
+  function kategoriKode(kode, nama) { const k = KATEGORI_SURAT.find(x => x.cocok(String(kode || ''))); return k ? k.nama : (nama || kode); }
+  /** Angka surat per bulan & kategori dari hasil tagihan (T). Rupiah dibulatkan; total nett dihitung dari angka yang tampil. */
+  function dataSurat(T) {
+    const n = T.months.length, kat = {}, lain = [];
+    T.groups.forEach(g => {
+      const nm = kategoriKode(g.kode, g.nama);
+      if (!KATEGORI_SURAT.some(x => x.nama === nm) && lain.indexOf(nm) < 0) lain.push(nm);
+      const o = kat[nm] || (kat[nm] = T.months.map(() => ({ desa: {}, tk: 0, iuran: 0 })));
+      g.rows.forEach(r => r.months.forEach((m, i) => {
+        if (!(m.tk > 0 || m.net > 0)) return;
+        o[i].desa[(r.kec || '') + '|' + (r.desa || r.npp)] = 1; o[i].tk += m.tk || 0; o[i].iuran += m.net || 0;
+      }));
+    });
+    const urut = KATEGORI_SURAT.filter(x => x.tetap || kat[x.nama]).map(x => x.nama).concat(lain);
+    const frasa = daftarDan(urut.map(nm => (KATEGORI_SURAT.find(x => x.nama === nm) || { frasa: nm }).frasa));
+    const bulan = T.months.map((ym, i) => {
+      const baris = urut.map(nm => { const x = kat[nm] && kat[nm][i]; return { nama: nm, desa: x ? Object.keys(x.desa).length : 0, tk: x ? x.tk : 0, iuran: x ? Math.round(x.iuran) : 0 }; });
+      let saldo = 0, kurang = 0;
+      T.groups.forEach(g => g.rows.forEach(r => { saldo += (r.months[i] && r.months[i].saldo) || 0; if (i === n - 1) kurang += r.peny || 0; }));
+      const iuran = baris.reduce((a, b) => a + b.iuran, 0), tk = baris.reduce((a, b) => a + b.tk, 0);
+      saldo = Math.round(saldo); kurang = Math.round(kurang);
+      return { ym, nama: BULAN[+ym.slice(5) - 1], tahun: ym.slice(0, 4), baris, tk, iuran, saldo, kurang, nett: iuran - saldo + kurang };
+    });
+    const a = bulan[0], z = bulan[bulan.length - 1];
+    const periode = bulan.length === 1 ? a.nama + ' Tahun ' + a.tahun
+      : a.tahun === z.tahun ? a.nama + ' s.d. ' + z.nama + ' Tahun ' + z.tahun : a.nama + ' Tahun ' + a.tahun + ' s.d. ' + z.nama + ' Tahun ' + z.tahun;
+    const peny = T.penyesuaian && T.penyesuaian.wajib ? T.penyesuaian.wajib.map(ym => BULAN[+ym.slice(5) - 1]).join(' & ') : '';
+    return { bulan, frasa, periode, peny, nett: bulan.reduce((s, b) => s + b.nett, 0), tri: T.periode === 'Triwulan' };
+  }
+
+  // ---- OOXML sederhana (tanpa pustaka luar) ----
+  const xe = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function wR(t, o) {
+    o = o || {};
+    const f = o.font || 'Arial', sz = o.sz || 24;
+    const rpr = '<w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>' + (o.b ? '<w:b/><w:bCs/>' : '') + (o.color ? '<w:color w:val="' + o.color + '"/>' : '') +
+      '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/></w:rPr>';
+    return String(t == null ? '' : t).split('\t').map((bag, i) => (i ? '<w:r>' + rpr + '<w:tab/></w:r>' : '') + (bag ? '<w:r>' + rpr + '<w:t xml:space="preserve">' + xe(bag) + '</w:t></w:r>' : '')).join('');
+  }
+  function wP(isi, o) {
+    o = o || {};
+    return '<w:p><w:pPr>' + (o.keep ? '<w:keepNext/>' : '') +
+      (o.tabs ? '<w:tabs>' + o.tabs.map(t => '<w:tab w:val="' + t[0] + '" w:pos="' + t[1] + '"/>').join('') + '</w:tabs>' : '') +
+      '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after || 0) + '" w:line="' + (o.line || 300) + '" w:lineRule="auto"/>' +
+      (o.ind ? '<w:ind w:left="' + o.ind[0] + '"' + (o.ind[1] ? ' w:hanging="' + o.ind[1] + '"' : '') + '/>' : '') +
+      '<w:jc w:val="' + (o.jc || 'left') + '"/></w:pPr>' + (isi || '') + '</w:p>';
+  }
+  function wSel(t, o) {
+    o = o || {};
+    return '<w:tc><w:tcPr><w:tcW w:w="' + o.w + '" w:type="dxa"/>' + (o.span > 1 ? '<w:gridSpan w:val="' + o.span + '"/>' : '') +
+      (o.vm ? '<w:vMerge' + (o.vm === 'awal' ? ' w:val="restart"' : '') + '/>' : '') + (o.abu ? '<w:shd w:val="clear" w:color="auto" w:fill="F1F1F1"/>' : '') +
+      '<w:vAlign w:val="center"/></w:tcPr>' + wP(o.vm === 'lanjut' ? '' : wR(t, { b: o.b, sz: o.sz }), { jc: o.jc || 'left', line: 252 }) + '</w:tc>';
+  }
+  // keep: baris "tetap bersama baris berikutnya" (satu bulan tidak terpotong halaman, seperti contoh surat)
+  const wBaris = (sel, judul, keep) => '<w:tr><w:trPr><w:cantSplit/>' + (judul ? '<w:tblHeader/>' : '') + '</w:trPr>' + sel.map(c => keep ? c.replace('<w:p><w:pPr>', '<w:p><w:pPr><w:keepNext/>') : c).join('') + '</w:tr>';
+  function wTabel(lebar, baris, indent) {
+    const garis = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b => '<w:' + b + ' w:val="single" w:sz="4" w:space="0" w:color="000000"/>').join('');
+    return '<w:tbl><w:tblPr><w:tblW w:w="' + lebar.reduce((a, b) => a + b, 0) + '" w:type="dxa"/><w:tblInd w:w="' + indent + '" w:type="dxa"/><w:tblBorders>' + garis +
+      '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="85" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' +
+      lebar.map(w => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>' + baris.join('') + '</w:tbl>';
+  }
+  /** Tabel rincian: bulanan 4 kolom; triwulan 5 kolom (Bulan digabung ke bawah), judul kolom diulang di halaman berikut. */
+  function tabelSurat(D) {
+    const tri = D.tri, sz = 24, L = tri ? [1450, 2840, 1420, 1620, 2256] : [3478, 1881, 1993, 2234]; // lebar kolom & huruf 12 seperti contoh surat
+    const pre = tri ? 1 : 0, w = i => L[i], lebarSpan = (a, n) => L.slice(a, a + n).reduce((s, x) => s + x, 0);
+    const out = [wBaris((tri ? ['Bulan'] : []).concat(['Kategori Kepesertaan', 'Jumlah Desa', 'Jumlah Peserta', 'Tagihan Iuran'])
+      .map((t, i) => wSel(t, { w: w(i), b: true, abu: true, jc: !tri && i === 0 ? 'left' : 'center', sz })), true, true)];
+    const ringkas = (label, nilai, keep) => wBaris([wSel(label, { w: lebarSpan(0, L.length - 1), span: L.length - 1, b: true, abu: true, sz }),
+      wSel(nilai, { w: w(L.length - 1), b: true, abu: true, jc: 'right', sz })], false, keep);
+    D.bulan.forEach((B, bi) => {
+      const akhir = tri ? ' ' + B.nama : '', terakhir = bi === D.bulan.length - 1;
+      B.baris.forEach((k, j) => {
+        const ada = k.tk > 0 || k.iuran > 0;
+        out.push(wBaris((tri ? [wSel(B.nama, { w: w(0), vm: j === 0 ? 'awal' : 'lanjut', jc: 'center', sz })] : []).concat([
+          wSel(k.nama, { w: w(pre), sz }), wSel(ada ? num(k.desa) : '-', { w: w(pre + 1), jc: 'center', sz }),
+          wSel(ada ? num(k.tk) : '-', { w: w(pre + 2), jc: 'center', sz }), wSel(ada ? rpS(k.iuran) : '-', { w: w(pre + 3), jc: 'right', sz })]), false, true));
+      });
+      out.push(wBaris([wSel('Total Pekerja/Tagihan Iuran' + akhir, { w: lebarSpan(0, pre + 2), span: pre + 2, b: true, abu: true, sz }),
+        wSel(num(B.tk), { w: w(pre + 2), b: true, abu: true, jc: 'center', sz }), wSel(rpS(B.iuran), { w: w(pre + 3), b: true, abu: true, jc: 'right', sz })], false, true));
+      out.push(ringkas('Sisa Saldo' + akhir, B.saldo ? '- ' + rpS(B.saldo) : rpS(0), true));
+      if (B.kurang) out.push(ringkas('Kekurangan Iuran ' + D.peny, '+ ' + rpS(B.kurang), true));
+      out.push(ringkas('Total Nett Tagihan Iuran' + akhir, rpS(B.nett), tri && terakhir));
+    });
+    if (tri) out.push(ringkas('Total Nett Tagihan Iuran ' + D.bulan[0].nama + ' s.d. ' + D.bulan[D.bulan.length - 1].nama, rpS(D.nett)));
+    return wTabel(L, out, 186);
+  }
+  function kalimatKontak(K) {
+    const k = (K || []).filter(x => x && x.nama);
+    return daftarAtau(k.map(x => 'sdr. ' + x.nama + (x.email ? ' melalui email: ' + x.email : '') + (x.hp ? (x.email ? ' atau' : ' melalui') + ' telp/whatsapp: ' + x.hp : '')));
+  }
+  const daftarAtau = a => a.join(' atau ');
+  /** Isi word/document.xml. f = isian form. */
+  function dokumenSurat(T, f) {
+    const D = dataSurat(T), L1 = [['left', 1440], ['right', 9746]], butir = (no, t) => wP(wR(no + '.\t' + t), { ind: [425, 425], tabs: [['left', 425]], jc: 'both' });
+    const B = D.bulan[D.bulan.length - 1];
+    const logo = '<w:p><w:pPr><w:spacing w:before="0" w:after="160"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="2070100" cy="478711"/>' +
+      '<wp:docPr id="1" name="Logo BPJS Ketenagakerjaan"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="logo.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/>' +
+      '<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2070100" cy="478711"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>' +
+      '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    const kosong = n => Array.from({ length: n }, () => wP('')).join('');
+    const p1 = 'Berdasarkan data yang telah kami terima dan verifikasi, jumlah iuran BPJS Ketenagakerjaan bagi ' + D.frasa + ' yang harus dibayarkan periode ' +
+      (D.tri ? D.periode : B.nama + ' ' + B.tahun) + ' sebagai berikut:';
+    const p2 = (D.tri ? 'Dasar perhitungan iuran adalah sesuai dengan jumlah ' + D.frasa + ' yang bekerja pada Pemerintah Desa Kabupaten Pamekasan beserta upah pekerja yang dilaporkan kepada BPJS Ketenagakerjaan.'
+      : 'Dasar perhitungan iuran adalah sesuai dengan jumlah aparatur desa dan BPD yang bekerja pada Pemerintah Desa Kabupaten Pamekasan yang terdaftar beserta upah sebesar UMK Kabupaten Pamekasan Tahun ' + B.tahun +
+        ' dan dilaporkan kepada BPJS Ketenagakerjaan. Untuk bulan ' + B.nama + ' ' + B.tahun + ' jumlah ' + D.frasa + ' yang terdaftar di BPJS Ketenagakerjaan sebanyak ' + num(B.tk) + ' orang.') +
+      (B.kurang ? ' Tagihan ' + B.nama + ' ' + B.tahun + ' sudah termasuk kekurangan iuran ' + D.peny + ' sebesar ' + rpS(B.kurang) + ' karena perubahan data peserta.' : '');
+    const isi = logo + kosong(1) +
+      wP(wR('Nomor\t: ' + f.nomor + '\t' + tglSurat(f.tanggal)), { tabs: L1 }) +
+      wP(wR('Lampiran\t: ' + (f.lampiran || '-')), { tabs: [['left', 1440]] }) + kosong(2) +
+      wP(wR('Yth.')) + String(f.yth || '').split('\n').filter(x => x.trim()).map(x => wP(wR(x.trim()))).join('') +
+      wP(wR('di')) + wP(wR('Tempat')) + kosong(1) +
+      wP(wR('Perihal\t:  Pemberitahuan Jumlah Tagihan Iuran Kepesertaan Pemerintah Desa Kabupaten Pamekasan Periode ' + D.periode), { tabs: [['left', 1456]], ind: [1456, 1456], jc: 'both' }) + kosong(1) +
+      wP(wR('Dengan hormat,')) + kosong(1) +
+      wP(wR(f.dasar || SURAT_DASAR_BAWAAN), { jc: 'both' }) +
+      butir(1, p1) + tabelSurat(D) + wP('', { line: 120 }) +
+      butir(2, p2) + butir(3, 'Pembayaran ditransfer ke rekening ' + f.rekening + '.') +
+      butir(4, 'Informasi lebih lanjut dan konfirmasi dapat menghubungi ' + kalimatKontak(f.kontak) + '.') + kosong(1) +
+      wP(wR('Demikian kami sampaikan, atas perhatian dan kerja sama yang baik diucapkan terima kasih.'), { jc: 'both' }) + kosong(8) +
+      (f.pengonsep ? wP(wR(f.pengonsep)) : '');
+    const sect = '<w:sectPr><w:footerReference w:type="default" r:id="rIdF2"/><w:footerReference w:type="first" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/>' +
+      '<w:pgMar w:top="851" w:right="1080" w:bottom="1440" w:left="1080" w:header="567" w:footer="567" w:gutter="0"/><w:titlePg/></w:sectPr>';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<w:body>' + isi + sect + '</w:body></w:document>';
+  }
+  const NS_W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  function kakiSurat() { // halaman pertama: keterangan tanda tangan elektronik + alamat kantor (seperti contoh surat)
+    const M = { font: 'Montserrat', b: true, sz: 18 };
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ' + NS_W + '>' +
+      wP(wR('Dokumen ini ditandatangani secara elektronik menggunakan sertifikat elektronik dari Sertifikasi Elektronik (BSrE), Badan Siber dan Sandi Negara.', { sz: 15 }), { line: 240 }) +
+      wP(wR('BANI RESIDENCE RT 1 RW 1, BARU RAMBAT TIMUR, KEC. PADEMAWU KAB. PAMEKASAN', Object.assign({ color: '00B0F0' }, M)), { line: 240 }) +
+      wP(wR('T ', Object.assign({ color: '92D050' }, M)) + wR('0324-330902 ', Object.assign({ color: '00B0F0' }, M)) + wR('F ', Object.assign({ color: '92D050' }, M)) +
+        wR('0324-330902 ', Object.assign({ color: '00B0F0' }, M)) + wR('W ', Object.assign({ color: '92D050' }, M)) + wR('www.bpjsketenagakerjaan.go.id', Object.assign({ color: '00B0F0' }, M)), { line: 240 }) + '</w:ftr>';
+  }
+  /** Berkas .docx lengkap (Uint8Array). */
+  function buatDocxSurat(T, f) {
+    const U = KitTulisXlsx.utf8, H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const berkas = [
+      { nama: '[Content_Types].xml', isi: U(H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/>' +
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+        '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+        '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
+        '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
+        '<Override PartName="/word/footer2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>') },
+      { nama: '_rels/.rels', isi: U(H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>') },
+      { nama: 'docProps/core.xml', isi: U(H + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+        'xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + xe('Surat Tagihan Iuran Desa ' + T.title) + '</dc:title><dc:creator>MyTagihan Desa</dc:creator>' +
+        '<dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '</dcterms:created></cp:coreProperties>') },
+      { nama: 'word/_rels/document.xml.rels', isi: U(H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '<Relationship Id="rIdSet" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
+        '<Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' +
+        '<Relationship Id="rIdF2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer2.xml"/>' +
+        '<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.jpg"/></Relationships>') },
+      { nama: 'word/styles.xml', isi: U(H + '<w:styles ' + NS_W + '><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/>' +
+        '<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="id-ID"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
+        '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/>' +
+        '<w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>') },
+      { nama: 'word/settings.xml', isi: U(H + '<w:settings ' + NS_W + '><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/>' +
+        '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>') },
+      { nama: 'word/document.xml', isi: U(dokumenSurat(T, f)) },
+      { nama: 'word/footer1.xml', isi: U(kakiSurat()) },
+      { nama: 'word/footer2.xml', isi: U(H + '<w:ftr ' + NS_W + '>' + wP('') + '</w:ftr>') },
+      { nama: 'word/media/logo.jpg', isi: M3.logo().data } // logo dari skrip perangkat (jembatan)
+    ];
+    return KitTulisXlsx.zip(berkas);
+  }
+
+  /** Formulir surat: nomor & tanggal tiap kali; Yth., lampiran, rekening, kontak, pengonsep, paragraf dasar diingat. */
+  async function formSurat(T) {
+    if (!T) return toast('Buat tagihan dulu.', 'err');
+    let s = {};
+    try { s = await api('pengaturan'); } catch (e) { s = {}; }
+    const tri = T.periode === 'Triwulan', kYth = tri ? 'SURAT_YTH_TRIWULAN' : 'SURAT_YTH_BULANAN';
+    let kontak = [];
+    try { kontak = JSON.parse(s.SURAT_KONTAK || '[]'); } catch (e) { kontak = []; }
+    while (kontak.length < 2) kontak.push({ nama: '', email: '', hp: '' });
+    const D = dataSurat(T), hari = today();
+    const f = (id, l, v, ph, extra) => '<div class="field"><label for="' + id + '">' + l + '</label><input type="text" id="' + id + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '></div>';
+    sheet('<h2>Surat tagihan (Word)</h2><p class="small muted" style="margin-top:-4px">' + (tri ? 'Triwulan' : 'Bulanan') + ' · periode ' + esc(D.periode) + ' · total nett <b>' + rpS(D.nett) + '</b></p>' +
+      '<div class="row2"><div class="field"><label for="sr-no">Nomor surat</label><input type="text" id="sr-no" inputmode="numeric" placeholder="mis. 11763" autocomplete="off"></div>' +
+      '<div class="field"><label for="sr-tgl">Tanggal surat</label><input type="date" id="sr-tgl" value="' + esc(hari) + '"></div></div>' +
+      '<p class="small muted" id="sr-nopr" style="margin:-6px 0 10px">Ketik angkanya saja → B/angka/bulan tahun surat.</p>' +
+      '<div class="field"><label for="sr-yth">Kepada Yth.</label><textarea id="sr-yth" rows="2">' + esc(s[kYth] || SURAT_YTH_BAWAAN[T.periode] || '') + '</textarea></div>' +
+      f('sr-lamp', 'Lampiran', s.SURAT_LAMPIRAN || '1 berkas') +
+      f('sr-rek', 'Rekening pembayaran', s.SURAT_REKENING, 'mis. Bank Jatim <nomor rekening> a.n. <nama rekening>') +
+      '<div class="sec">Kontak person</div>' + kontak.slice(0, 2).map((k, i) => '<div class="card pad" style="margin-bottom:8px">' +
+        f('sr-kn' + i, 'Nama' + (i ? ' (opsional)' : ''), k.nama, i ? 'kosongkan bila hanya satu' : 'mis. Nama petugas') +
+        '<div class="row2">' + f('sr-ke' + i, 'Email', k.email, 'nama@bpjsketenagakerjaan.go.id', ' inputmode="email"') + f('sr-kh' + i, 'No. HP / WhatsApp', k.hp, '08…', ' inputmode="tel"') + '</div></div>').join('') +
+      f('sr-kode', 'Kode pengonsep (di bawah surat)', s.SURAT_PENGONSEP, 'mis. AN/HA/KP 02.00') +
+      '<div style="flex:none;margin:4px 0 10px">' + // flex:none: kotak buka-tutup tidak menciut di dalam lembar
+      acc('Paragraf pembuka', 'dasar PKS & Peraturan Bupati · ubah bila ada PKS baru', '<div class="field"><textarea id="sr-dasar" rows="7">' + esc(s.SURAT_DASAR || SURAT_DASAR_BAWAAN) + '</textarea></div>', { ikon: false }) + '</div>' +
+      '<p class="small muted">Yth., lampiran, rekening, kontak, kode pengonsep, dan paragraf pembuka diingat untuk surat berikutnya. File Word bisa diedit sebelum dikirim.</p>' +
+      '<div class="btns"><button class="btn" data-close>Batal</button><button class="btn p" id="sr-go">Unduh Word (.docx)</button></div>', (el, tutup) => {
+      const pratinjau = () => { const n = nomorSurat($('#sr-no', el).value, $('#sr-tgl', el).value); $('#sr-nopr', el).innerHTML = n ? 'Nomor: <b>' + esc(n) + '</b> · ' + esc(tglSurat($('#sr-tgl', el).value)) : 'Ketik angkanya saja → B/angka/bulan tahun surat.'; };
+      $('#sr-no', el).oninput = pratinjau; $('#sr-tgl', el).onchange = pratinjau;
+      $('#sr-go', el).onclick = async () => {
+        const v = id => ($('#' + id, el).value || '').trim();
+        const isian = {
+          nomor: nomorSurat(v('sr-no'), v('sr-tgl')), tanggal: v('sr-tgl'), yth: v('sr-yth'), lampiran: v('sr-lamp'), rekening: v('sr-rek'), pengonsep: v('sr-kode'), dasar: v('sr-dasar'),
+          kontak: [0, 1].map(i => ({ nama: v('sr-kn' + i), email: v('sr-ke' + i), hp: v('sr-kh' + i) })).filter(k => k.nama)
+        };
+        const kurang = [];
+        if (!isian.nomor) kurang.push('nomor surat'); if (!isian.tanggal) kurang.push('tanggal surat'); if (!isian.yth) kurang.push('Kepada Yth.');
+        if (!isian.rekening) kurang.push('rekening'); if (!isian.kontak.length || !isian.kontak.every(k => k.email || k.hp)) kurang.push('kontak person (nama + email/HP)');
+        if (kurang.length) return toast('Lengkapi dulu: ' + kurang.join(', ') + '.', 'err');
+        try {
+          const nama = 'Surat Tagihan Iuran Desa ' + (tri ? 'Triwulan ' : '') + '(' + T.title + ').docx';
+          const blob = new Blob([buatDocxSurat(T, isian)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+          const url = URL.createObjectURL(blob), a = document.createElement('a');
+          a.href = url; a.download = nama; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+          toast('Surat Word diunduh: ' + nama);
+        } catch (e) { console.error(e); return toast('Surat gagal dibuat: ' + (e && e.message ? e.message : e), 'err'); }
+        // ingat isian (tanpa nomor & tanggal) di sheet pengaturan — dipakai semua perangkat
+        const ingat = { SURAT_LAMPIRAN: isian.lampiran, SURAT_REKENING: isian.rekening, SURAT_PENGONSEP: isian.pengonsep,
+          SURAT_KONTAK: JSON.stringify(isian.kontak), SURAT_DASAR: isian.dasar === SURAT_DASAR_BAWAAN && !s.SURAT_DASAR ? '' : isian.dasar };
+        ingat[kYth] = isian.yth;
+        const beda = {};
+        Object.keys(ingat).forEach(k => { if (String(ingat[k] || '') !== String(s[k] || '')) beda[k] = ingat[k]; });
+        if (Object.keys(beda).length) { try { await api('simpanPengaturan', beda); } catch (e) { toast('Isian surat belum tersimpan: ' + e.message, 'err'); } }
+        tutup();
+      };
+    });
   }
   // =====================================================================
   //  PESERTA

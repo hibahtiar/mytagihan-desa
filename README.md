@@ -1,6 +1,6 @@
 # MyTagihan Desa 4.2 · BPJS Ketenagakerjaan KC Pamekasan
 
-Versi 4.4.1 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.7.0 (satu file; tagihan fix triwulan & Riwayat mutasi perlu 2.7.0).
+Versi 4.5.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.7.1 (satu file; isian surat tagihan Word yang diingat perlu 2.7.1).
 Menu bisa dimatikan per peran dari LENSA PK › Perangkat & pengguna (perlu `MyTagihan_Desa.gs` server 2.6.2).
 
 Iuran pekerja desa Kab. Pamekasan (Aparat, BPD, BUMDes, LKD, Lembaga Adat, Pekerja Rentan): mutasi peserta,
