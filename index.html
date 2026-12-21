@@ -5083,13 +5083,52 @@ var KitTulisXlsx = (function () {
   return api;
 })();
 
+/* === kit/batik.js (LENSA Suite) === */
+/* ----------------------------------------------------------------------
+ *  KitBatik (Des 2026, tampilan Nusantara Modern) — latar pintu masuk (layar PIN & gerbang kode undangan)
+ *  keempat aplikasi: warna dasar aplikasi + kisi kawung + tumpal di tepi atas & bawah.
+ *  Di tengah (di belakang kartu) motif memudar agar kartu tetap tenang dan mudah dibaca.
+ *  Kembalian berupa deklarasi CSS untuk atribut style / cssText (tanpa tanda kutip, aman di dalam style="…").
+ *  Motif = pola kawung umum (bukan logo / ornamen BPJS Ketenagakerjaan), sama dengan pita kepala LENSA.
+ * ---------------------------------------------------------------------- */
+var KitBatik = (function () {
+  'use strict';
+  var KAWUNG = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="{W}" stroke-width=".9" stroke-opacity=".55">' +
+    '<path d="M22 0 44 22 22 44 0 22Z"/><ellipse cx="22" cy="15.5" rx="3.2" ry="5.6"/><ellipse cx="22" cy="28.5" rx="3.2" ry="5.6"/>' +
+    '<ellipse cx="15.5" cy="22" rx="5.6" ry="3.2"/><ellipse cx="28.5" cy="22" rx="5.6" ry="3.2"/>' +
+    '<circle cx="22" cy="22" r="1.5" fill="{W}" fill-opacity=".55" stroke="none"/>' +
+    '<circle cx="0" cy="0" r="4"/><circle cx="44" cy="0" r="4"/><circle cx="0" cy="44" r="4"/><circle cx="44" cy="44" r="4"/>' +
+    '<g fill="{W}" fill-opacity=".55" stroke="none"><circle cx="11" cy="11" r=".9"/><circle cx="33" cy="11" r=".9"/><circle cx="11" cy="33" r=".9"/><circle cx="33" cy="33" r=".9"/></g></svg>';
+  // tumpal (deret segitiga) — bawah: menghadap ke atas; atas: menghadap ke bawah
+  var TUMPAL_BAWAH = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="{W}" stroke-width=".9">' +
+    '<path d="M0 12 9 2l9 10" stroke-opacity=".75"/><path d="M5 12l4-4.5 4 4.5" stroke-opacity=".5"/></svg>';
+  var TUMPAL_ATAS = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="{W}" stroke-width=".9">' +
+    '<path d="M0 0 9 10l9-10" stroke-opacity=".75"/><path d="M5 0l4 4.5 4-4.5" stroke-opacity=".5"/></svg>';
+  function uri(svg, w) {
+    return 'url(data:image/svg+xml,' + encodeURIComponent(svg.replace(/\{W\}/g, w)).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29') + ')';
+  }
+  function rgba(hex, a) {
+    var h = String(hex).replace('#', ''); if (h.length === 3) h = h.replace(/(.)/g, '$1$1');
+    return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + a + ')';
+  }
+  /** dasar = warna gelap aplikasi (mis. '#0A4347'), emas = warna motif (mis. '#E2B65A'). */
+  function latar(dasar, emas) {
+    return 'background-color:' + dasar + ';background-image:' +
+      uri(TUMPAL_ATAS, emas) + ',' + uri(TUMPAL_BAWAH, emas) + ',' +
+      'radial-gradient(ellipse 60% 52% at 50% 50%,' + dasar + ' 0,' + dasar + ' 38%,' + rgba(dasar, 0.55) + ' 70%,' + rgba(dasar, 0) + ' 100%),' +
+      uri(KAWUNG, emas) + ';background-repeat:repeat-x,repeat-x,no-repeat,repeat;' +
+      'background-position:0 0,0 100%,center,center;background-size:18px 12px,18px 12px,100% 100%,44px 44px';
+  }
+  return { latar: latar };
+})();
+
 /* === 20-simpan.js === */
 /* ----------------------------------------------------------------------
  *  Penyimpanan di perangkat: IndexedDB 'mytagihan_desa_3'. Semua sheet + pengaturan aplikasi +
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '4.5.0'; // 4.5.0 (3 Des 2026): Surat tagihan Word (.docx) bulanan & triwulanan — nomor, tanggal, kontak, rekening, kode pengonsep diisi petugas (diingat di sheet pengaturan) · 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '4.5.1'; // 4.5.1 (21 Des 2026): layar PIN & gerbang berlatar motif kawung + tumpal (kit/batik.js) · 4.5.0 (3 Des 2026): Surat tagihan Word (.docx) bulanan & triwulanan — nomor, tanggal, kontak, rekening, kode pengonsep diisi petugas (diingat di sheet pengaturan) · 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -5615,7 +5654,7 @@ function layarPin(opsi) {
   return new Promise(function (selesai) {
     var lap = document.createElement('div');
     lap.setAttribute('role', 'dialog'); lap.setAttribute('aria-modal', 'true'); lap.setAttribute('aria-label', opsi.judul || 'Masukkan PIN');
-    lap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:var(--pin-latar,#3B1A48);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    lap.style.cssText = 'position:fixed;inset:0;z-index:99999;' + (typeof KitBatik !== 'undefined' ? KitBatik.latar('#3B1A48', '#F2B544') : 'background:#3B1A48') + ';display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
     lap.innerHTML = '<form style="background:#fff;border-radius:16px;padding:24px 22px;width:100%;max-width:340px;box-shadow:0 10px 30px rgba(0,0,0,.25);color:#1B2430">' +
       '<div style="font-weight:800;font-size:20px;color:#5B2A6E">MyTagihan <span style="display:inline-block;padding:2px 7px;border-radius:6px;background:#F2B544;color:#3B1A00;font-size:10.5px;letter-spacing:.8px;vertical-align:3px">DESA</span></div>' +
       '<div style="margin:6px 0 16px;font-size:14px;color:#5B6470">' + (opsi.pesan || 'Data di perangkat ini terkunci. Masukkan PIN.') + '</div>' +
@@ -5724,7 +5763,7 @@ function tampilkanGerbang(mode, pesan) {
       var lap = document.createElement('div');
       lap.id = 'gerbangAkses';
       lap.setAttribute('role', 'dialog'); lap.setAttribute('aria-modal', 'true'); lap.setAttribute('aria-label', 'Akses MyTagihan Desa');
-      lap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#3E1C4C;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+      lap.style.cssText = 'position:fixed;inset:0;z-index:99998;' + (typeof KitBatik !== 'undefined' ? KitBatik.latar('#3E1C4C', '#F2B544') : 'background:#3E1C4C') + ';display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
       lap.innerHTML = gerbangHtml(mode, pesan);
       document.body.appendChild(lap);
       GERBANG.el = lap; GERBANG.mode = mode;
