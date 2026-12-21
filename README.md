@@ -1,6 +1,6 @@
 # MyTagihan Desa 4.2 · BPJS Ketenagakerjaan KC Pamekasan
 
-Versi 4.5.1 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.7.1 (satu file; isian surat tagihan Word yang diingat perlu 2.7.1).
+Versi 4.6.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.7.1 (satu file; isian surat tagihan Word yang diingat perlu 2.7.1).
 Menu bisa dimatikan per peran dari LENSA PK › Perangkat & pengguna (perlu `MyTagihan_Desa.gs` server 2.6.2).
 
 Iuran pekerja desa Kab. Pamekasan (Aparat, BPD, BUMDes, LKD, Lembaga Adat, Pekerja Rentan): mutasi peserta,
@@ -107,3 +107,8 @@ Beranda › Laporan cakupan.
 ## Catatan
 - Cadangan: Data & sinkron › Unduh cadangan (.json), terkunci PIN yang sama. Kunci / token perangkat tidak ikut.
 - Satu akun GitHub dengan LENSA PK: alamat, simpanan, dan service worker terpisah (`mytagihan-desa-…`).
+
+## Tampilan & huruf (4.6)
+- Tampilan Nusantara Modern dan **mode malam**: otomatis gelap saat HP/komputer memakai mode gelap; **Mode malam/terang** di menu ⋮ (HP)
+  atau menu samping (komputer), dan **Data & sinkron › Tampilan** (Ikut perangkat / Terang / Malam), diingat per perangkat.
+- Huruf **Plus Jakarta Sans** tertanam di index.html (tetap jalan tanpa sinyal), lisensi SIL Open Font License 1.1 — lihat `LISENSI-HURUF.txt`.
