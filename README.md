@@ -1,6 +1,6 @@
-# MyTagihan Desa 4.2 · BPJS Ketenagakerjaan KC Pamekasan
+# MyTagihan Desa 5.0 · BPJS Ketenagakerjaan KC Pamekasan
 
-Versi 4.8.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.8.0 (satu file; NPP gabungan perlu 2.8.0).
+Versi 5.0.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.9.1 (Cocokkan laporan juga perlu `Hub.gs` 1.12.0 di LENSA PK).
 Menu bisa dimatikan per peran dari LENSA PK › Perangkat & pengguna (perlu `MyTagihan_Desa.gs` server 2.6.2).
 
 Iuran pekerja desa Kab. Pamekasan (Aparat, BPD, BUMDes, LKD, Lembaga Adat, Pekerja Rentan): mutasi peserta,
@@ -10,11 +10,11 @@ tagihan bulanan/triwulanan, Trf Bank Jatim, laporan cakupan. Konsepnya sama deng
 spreadsheet MyTagihan milik Anda dan di browser perangkat Anda (selalu tersandi PIN).
 
 - `index.html` — satu aplikasi untuk komputer dan HP. Isinya tampilan MyTagihan yang sama dengan versi Apps Script
-  (Beranda, Mutasi, Tagihan, Peserta, Pengaturan, Laporan, Riwayat & Urungkan) ditambah **Dasbor** dan
+  (Beranda, Cakupan, Pekerja, Tagihan, Pengaturan, Riwayat & Urungkan) ditambah
   **Data & sinkron** (sinkron, PIN, cadangan). Mesin hitungnya file .gs yang sama dengan spreadsheet, dijalankan di
   perangkat, sehingga tetap jalan tanpa sinyal.
   - Komputer (≥ 760 px): menu kiri ungu, isi di tengah, formulir di laci kanan (tutup dengan Esc / klik di luar).
-  - HP: menu bawah Beranda · Cakupan · Pekerja · Tagihan · Lainnya (Pengaturan, Dasbor, Data & sinkron, tampilan, Kunci).
+  - HP: menu bawah Beranda · Cakupan · Pekerja · Tagihan · Lainnya (Pengaturan, Grafik & iuran, Data & sinkron, tampilan, Kunci).
 - Warna pembeda: **ungu terong #5B2A6E** + aksen kuning padi #F2B544 (LENSA PK = petrol, Monitor SPPG = biru).
 
 ## 1. Pasang di GitHub Pages (sekali)
@@ -74,7 +74,7 @@ Laporan cakupan dibuat di perangkat (juga di iPhone dan tanpa sinyal). Setelah t
 bila tidak, tekan **Simpan arsip .xlsx ke Drive** nanti.
 
 ## Impor massal per NPP (BUMDes, LKD, LAD, Rentan, …)
-Pengaturan › Peserta › **Impor massal per NPP** (atau tombol di kartu Ekosistem desa di Dasbor).
+Pengaturan › Peserta › **Impor massal per NPP** (atau tombol di menu Pekerja).
 Unduh laporan **Daftar Upah Tenaga Kerja** per NPP dari sistem dalam bentuk **PDF** (NIK lengkap), pilih semua file
 sekaligus. NPP baru dibuat otomatis lengkap dengan program, acuan upah, dan tarif JKK dari laporan; kelompok & desa
 ditebak dari nama badan usaha dan bisa dikoreksi. NPP yang sudah ada dan berbeda: pilih **Ganti** (samakan dengan
@@ -94,6 +94,20 @@ Menu **Cakupan**: kabupaten → kecamatan → desa → nama pekerja, dengan penu
 178 desa sekaligus (program Aparat didahulukan, ketuk untuk rincian tiap kelompok) dengan saringan; **Kelompok** menampilkan desa ikut & total
 pekerja, ketuk untuk desa yang belum ikut. Komputer: daftar di kiri, rincian di kanan. **Kotak cari** mencari desa, nama, NIK, atau NPP dari mana saja.
 Laporan bertanggal, saringan kelompok, dan LKD dipecah ada di Cakupan › Laporan.
+
+## Cocokkan laporan (4.9 · server 2.9.0 · Hub LENSA 1.12.0)
+Laporan **Monitoring** dan **ITW-ITB** diunggah sekali di LENSA PK › Impor laporan; ±1 menit kemudian (dan tiap pagi) Hub mengirimnya ke
+spreadsheet MyTagihan. Hanya pembanding, data peserta tidak berubah, tanpa NIK. Di Cakupan › **Cocokkan laporan** dan di tiap desa:
+program & pekerja menurut Monitoring (dibandingkan pada tanggal laporannya), NPP nonaktif, NPP yang tidak ada di laporan, bulan terakhir
+iuran (kuning belum 1-3 bulan, merah lebih dari 3 bulan), dan lembaga desa yang belum dicatat. **Samakan** mengubah program satu NPP
+setelah pengaruh iurannya ditampilkan (bisa dibatalkan lewat Riwayat).
+
+## Beranda, Pekerja, Tagihan (5.0 · server 2.9.1)
+- **Beranda**: *Pekerjaan bulan ini* (mutasi, saldo IBR, tagihan, surat; tandanya dibaca dari data, tidak perlu dicentang) dan
+  *Perlu perhatian*. Di komputer grafik dan iuran (dulu menu Dasbor) menyatu di Beranda; di HP ada di Lainnya › Grafik & iuran.
+- **Pekerja**: cari dulu; daftar nama muncul setelah mencari atau menyaring. Tambah, nonaktifkan, dan riwayat mutasi ada di sini.
+  NIK di daftar dan rincian ditutup (4 angka akhir); tekan Tampilkan untuk melihat utuh.
+- **Tagihan** tiga langkah: *Pilih* → *Periksa* (angka dihitung, belum ada yang disimpan) → *Hasil* (Excel, Word, PDF, arsip).
 
 ## BUMDesma (tingkat kecamatan)
 Kelompok **BUMDesma**: satu NPP per kecamatan, tanpa desa (pilihan Desa terkunci "— tingkat kecamatan —" di Mutasi
