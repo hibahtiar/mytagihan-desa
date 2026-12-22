@@ -1,6 +1,6 @@
 # MyTagihan Desa 4.2 · BPJS Ketenagakerjaan KC Pamekasan
 
-Versi 4.7.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.8.0 (satu file; NPP gabungan perlu 2.8.0).
+Versi 4.8.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.8.0 (satu file; NPP gabungan perlu 2.8.0).
 Menu bisa dimatikan per peran dari LENSA PK › Perangkat & pengguna (perlu `MyTagihan_Desa.gs` server 2.6.2).
 
 Iuran pekerja desa Kab. Pamekasan (Aparat, BPD, BUMDes, LKD, Lembaga Adat, Pekerja Rentan): mutasi peserta,
@@ -14,7 +14,7 @@ spreadsheet MyTagihan milik Anda dan di browser perangkat Anda (selalu tersandi 
   **Data & sinkron** (sinkron, PIN, cadangan). Mesin hitungnya file .gs yang sama dengan spreadsheet, dijalankan di
   perangkat, sehingga tetap jalan tanpa sinyal.
   - Komputer (≥ 760 px): menu kiri ungu, isi di tengah, formulir di laci kanan (tutup dengan Esc / klik di luar).
-  - HP: navigasi bawah seperti biasa; Dasbor, Laporan, Data & sinkron, dan Sinkron sekarang ada di menu ⋮.
+  - HP: menu bawah Beranda · Cakupan · Pekerja · Tagihan · Lainnya (Pengaturan, Dasbor, Data & sinkron, tampilan, Kunci).
 - Warna pembeda: **ungu terong #5B2A6E** + aksen kuning padi #F2B544 (LENSA PK = petrol, Monitor SPPG = biru).
 
 ## 1. Pasang di GitHub Pages (sekali)
@@ -89,17 +89,18 @@ sama) atau saat **impor per NPP** (nama yang memuat dua kelompok dikenali, lalu 
 orangnya dihitung sekali, tagihannya tetap satu per NPP. **Pilah nama** (Profil desa) bersifat pilihan. Pekerja Rentan (BPU) dan
 BUMDesma tidak bisa digabung. Kelengkapan desa = 5 kelompok: Aparat, BPD, BUMDes, LKD (cukup salah satu isinya), Pekerja Rentan.
 
-## Profil desa / kecamatan
-Peserta › **Profil per desa / kecamatan** (atau ketuk desa di Laporan cakupan). Satu desa: tabel rincian
-pekerja per kelompok (program & jumlah), lalu nama peserta aktif per kelompok (Aparat, BPD, BUMDes, LKD, …) dengan NPP, plus kelompok yang belum terdaftar; **Salin daftar nama** (tanpa NIK).
-Seluruh kecamatan: angka per desa dan **NPP tingkat kecamatan** (BUMDesma).
+## Cakupan & kotak cari (4.8)
+Menu **Cakupan**: kabupaten → kecamatan → desa → nama pekerja, dengan penunjuk lokasi dan tombol sebelum/sesudah. **Semua desa** menampilkan
+178 desa sekaligus (program Aparat didahulukan, ketuk untuk rincian tiap kelompok) dengan saringan; **Kelompok** menampilkan desa ikut & total
+pekerja, ketuk untuk desa yang belum ikut. Komputer: daftar di kiri, rincian di kanan. **Kotak cari** mencari desa, nama, NIK, atau NPP dari mana saja.
+Laporan bertanggal, saringan kelompok, dan LKD dipecah ada di Cakupan › Laporan.
 
 ## BUMDesma (tingkat kecamatan)
 Kelompok **BUMDesma**: satu NPP per kecamatan, tanpa desa (pilihan Desa terkunci "— tingkat kecamatan —" di Mutasi
 dan NPP). Tidak ikut kelengkapan desa; di Laporan cakupan tampil per kecamatan (ada / belum, jumlah peserta).
 
 ## Laporan cakupan (peta, heatmap, PDF, presentasi)
-Beranda › Laporan cakupan.
+Cakupan › Laporan.
 - **Peta kecamatan** (atas = utara): warna = keterisian kelompok, yaitu porsi pasangan desa × kelompok yang sudah
   punya peserta. Bisa diganti ke jumlah peserta atau cakupan target (bila target diisi). Ketuk kecamatan untuk rinciannya.
 - **Heatmap desa × kelompok** per kecamatan: angka = peserta, merah muda + 0 merah = belum ada. Ketuk desa → profil desa.
@@ -115,6 +116,6 @@ Beranda › Laporan cakupan.
 - Satu akun GitHub dengan LENSA PK: alamat, simpanan, dan service worker terpisah (`mytagihan-desa-…`).
 
 ## Tampilan & huruf (4.6)
-- Tampilan Nusantara Modern dan **mode malam**: otomatis gelap saat HP/komputer memakai mode gelap; **Mode malam/terang** di menu ⋮ (HP)
+- Tampilan Nusantara Modern dan **mode malam**: otomatis gelap saat HP/komputer memakai mode gelap; **Mode malam/terang** di menu Lainnya (HP)
   atau menu samping (komputer), dan **Data & sinkron › Tampilan** (Ikut perangkat / Terang / Malam), diingat per perangkat.
 - Huruf **Plus Jakarta Sans** tertanam di index.html (tetap jalan tanpa sinyal), lisensi SIL Open Font License 1.1 — lihat `LISENSI-HURUF.txt`.
