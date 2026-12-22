@@ -563,7 +563,9 @@ button.bk-k { cursor: pointer; }
   .k-hp, .hanya-hp { display: none !important; }
   .tabbar .k-pc { display: block; }
   body[data-view="cakupan"] { --lebar-isi: 1560px; }
-  body[data-view="cocok"] { --lebar-isi: 1240px; }
+  body[data-view="cocok"], body[data-view="garapan"] { --lebar-isi: 1240px; }
+  body[data-view="tunggakan"] { --lebar-isi: 1560px; }
+  body[data-view="periksa"] { --lebar-isi: 1100px; }
   .cari-lebar { display: block; position: relative; z-index: 15; max-width: var(--lebar-isi); margin: 0 auto; padding: 20px 32px 0; }
   .cari-lebar + #view { padding-top: 12px; }
   .hasil-cari { position: absolute; left: 32px; right: 32px; top: 100%; margin-top: 6px; max-height: min(70vh, 620px); overflow: auto; border: 1px solid var(--brand); padding: 6px 0 0; }
@@ -571,7 +573,7 @@ button.bk-k { cursor: pointer; }
   .hasil-cari .sec { margin: 0; padding: 8px 16px 4px; }
   .geser { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
 }
-@media (min-width: 760px) and (max-width: 1099px) { .cari-lebar { padding-left: 24px; padding-right: 24px; } .hasil-cari { left: 24px; right: 24px; } body[data-view="cakupan"], body[data-view="cocok"] { --lebar-isi: 900px; } }
+@media (min-width: 760px) and (max-width: 1099px) { .cari-lebar { padding-left: 24px; padding-right: 24px; } .hasil-cari { left: 24px; right: 24px; } body[data-view="cakupan"], body[data-view="cocok"], body[data-view="tunggakan"], body[data-view="garapan"], body[data-view="periksa"] { --lebar-isi: 900px; } }
 .grid-d > .kolom { flex-direction: column; gap: 12px; }
 .grid-d > .kolom > .card.kd { flex: none; }
 .cak-atas { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -628,6 +630,32 @@ button.bk-k { cursor: pointer; }
 .ambil > .row:first-child { border-top: 0; }
 #p-awal[hidden], #p-hasil[hidden] { display: none; }
 .grid-d > .d12 { grid-column: 1 / -1; }
+
+/* ===== 5.1.0: Rekap tunggakan, Desa hampir lengkap, Periksa data, Bagikan ===== */
+.daftar-tg > .row:first-child, .daftar-tg > .desa-b:first-child { border-top: 0; }
+.cocok-atas.dua { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.kpi.hero .v small { color: inherit; opacity: .85; }
+.cocok-atas.dua > .small { grid-column: 1 / -1; }
+@media (min-width: 760px) { .cocok-atas.dua { grid-template-columns: 260px 260px minmax(0, 1fr); } .cocok-atas.dua > .small { grid-column: auto; } .kpis-d.tiga-k { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); } .kpis-d.tiga-k .kpi.hero { grid-column: auto; } }
+.empat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .empat { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cak-atas > .empat { width: 480px; }
+.aksi-d > .btn:nth-child(3) { grid-column: 1 / -1; }
+.polos { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.garap { align-items: flex-start; }
+.garap > .btn, .garap > .garap-t { align-self: center; flex: none; }
+.garap-t { border: 1px solid var(--line); cursor: pointer; min-height: 36px; padding: 6px 12px; font-size: 13px; border-radius: 999px; }
+.garap-c { display: block; font-size: 13px; line-height: 1.45; margin-top: 4px; padding-left: 9px; border-left: 3px solid var(--brand-soft); }
+.teks-wa { min-height: 46vh; font-size: 14px; line-height: 1.5; }
+.tbl-tg .r { text-align: right; }
+.tbl-tg .link, .tbl-gr .link { text-align: left; }
+.tbl-tg td:last-child, .tbl-tg td:first-child { white-space: nowrap; }
+.tbl-gr td { vertical-align: middle; }
+.tbl-tg td.bungkus, .tbl-gr td:last-child { white-space: normal; }
+.tbl-gr td:last-child { max-width: 380px; }
+.tbl-gr .garap-c { margin-top: 0; }
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (min-width: 1000px) { .grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* ===== MyTagihan Desa 4.6 · tampilan Nusantara Modern (sekeluarga dengan LENSA 2.26 & Monitor 2.2) =====
    Huruf Plus Jakarta Sans tertanam, latar krem, menu samping putih, pita kepala ungu terong bermotif kawung (emas padi).
@@ -904,6 +932,11 @@ html[data-malam] .langkah button:disabled{color:var(--muted)}
 html[data-malam] .row.cek svg.ok{color:var(--ok)}
 html[data-malam] .row.cek svg.seru{color:var(--warn)}
 html[data-malam] .ambil > .row:first-child{border-top:0}
+html[data-malam] .daftar-tg > .row:first-child,html[data-malam] .daftar-tg > .desa-b:first-child{border-top:0}
+html[data-malam] .kpi.hero .v small{color:inherit}
+html[data-malam] .polos{background:none;border:0;color:inherit}
+html[data-malam] .garap-t{border:1px solid var(--line);border-radius:999px}
+html[data-malam] .garap-c{border-left:3px solid var(--brand-soft)}
 html[data-malam] __FONT_FACE__
 :root{--bg:#241A2C;--ink:#EEE6EF;--muted:#B2A4B7;--line:#30223A;--tepi-inp:#6E6075;--pita-pudar:linear-gradient(90deg,#B06DCA 0,#B06DCA 44%,#94819C 72%,#FFFFFF 100%)}
 html[data-malam] .card,html[data-malam] .kpi{border:1px solid var(--line)}
@@ -1426,6 +1459,7 @@ const SH = {
   SET: 'pengaturan', POT: 'potensi', DROP: 'dropdown', IBR: 'IBR', IBR_BAK: 'IBR (sebelumnya)',
   ARSIP: 'arsip saldo ibr', LOG: 'log_aplikasi', LOGD: 'log_detail',
   LAP: 'laporan_sistem', // 2.9.0: pembanding dari Gudang LENSA (Monitoring & ITW/ITB)
+  GRP: 'garapan_desa', // 2.9.2: tindak lanjut desa yang tinggal kurang satu kelompok
   TAG: 'Tagihan', TRF: 'Trf Bank Jatim', LAMP: 'Lampiran Triwulan', OLD_DETAIL: 'detail_iuran'
 };
 
@@ -1439,6 +1473,7 @@ const SCHEMA = {
   pengaturan: ['Kunci', 'Nilai', 'Keterangan'],
   potensi: ['Kunci', 'Kecamatan', 'Desa', 'Kelompok', 'Target'],
   laporan_sistem: ['NPP', 'Nama di Laporan', 'Program', 'Pekerja Aktif', 'Nonaktif Sejak', 'Tanggal Monitoring', 'Iuran Terakhir', 'Tanggal ITW-ITB', 'Usulan Kelompok', 'Usulan Kelompok Lain', 'Usulan Kecamatan', 'Usulan Desa'], // 2.9.0: ditulis ulang tiap ada kiriman Hub
+  garapan_desa: ['Kunci', 'Kecamatan', 'Desa', 'Kelompok', 'Status', 'Catatan', 'Diubah Oleh', 'Waktu'], // 2.9.2
   log_aplikasi: ['ID', 'Waktu', 'Pengguna', 'Aksi', 'Keterangan', 'Bisa Dibatalkan', 'Status', 'Dibatalkan Oleh'],
   log_detail: ['Log ID', 'Sheet', 'Kunci', 'Jenis', 'Sebelum', 'Sesudah']
 };
@@ -1450,7 +1485,7 @@ const DB_KEY = 'ID';
 /** Kunci tiap sheet untuk riwayat/undo. */
 const KEY_COL = {
   'Database': 'ID', 'kelompok': 'Kode', 'npp': 'NPP', 'acuan_upah': 'ID', 'keringanan': 'ID',
-  'tarif': 'Kunci', 'pengaturan': 'Kunci', 'potensi': 'Kunci'
+  'tarif': 'Kunci', 'pengaturan': 'Kunci', 'potensi': 'Kunci', 'garapan_desa': 'Kunci'
 };
 
 // ---------------------------------------------------------------------------
@@ -4441,6 +4476,8 @@ function terapkanNpp_(tx, M, h) {
 
 /** Belum dibayar ≥ 4 bulan (lebih dari 3 bulan) = menunggak; 1–3 bulan = belum bayar (bisa karena pembayaran triwulanan). */
 const COCOK_NUNGGAK = 4;
+/** Paling lama sekian bulan dihitung untuk NPP yang belum pernah membayar (pengaman bila tanggal masuk pekerjanya sangat lama). */
+const TUNGGAK_MAKS = 60;
 
 function lapMeta_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('LAPORAN_SISTEM') || 'null'); } catch (e) { return null; }
@@ -4464,6 +4501,22 @@ function lapBaca_() {
 function tglIso_(v) { return v instanceof Date ? ymd_(v) : (String(v || '').match(/^\d{4}-\d{2}-\d{2}/) || [''])[0]; }
 /** Selisih bulan b − a ("yyyy-MM"). */
 function selisihBulan_(a, b) { const x = a.split('-').map(Number), y = b.split('-').map(Number); return (y[0] - x[0]) * 12 + y[1] - x[1]; }
+/**
+ * 2.9.2: bulan pertama yang belum dibayar satu NPP. x = baris laporan_sistem, P = pekerja NPP itu.
+ * Sudah pernah bayar → bulan sesudah iuran terakhir; belum pernah → bulan masuk pekerja pertamanya ('' bila tidak diketahui).
+ */
+function mulaiBelum_(x, P, kini) {
+  if (x.blth) return x.blth < kini ? addMonths_(x.blth, 1) : '';
+  let m = '';
+  P.forEach(p => { const t = p.status === 'Aktif' && p.tgl ? ym_(p.tgl) : ''; if (t && (!m || t < m)) m = t; });
+  if (m > kini) m = kini;
+  return m && selisihBulan_(m, kini) >= TUNGGAK_MAKS ? addMonths_(kini, 1 - TUNGGAK_MAKS) : m;
+}
+/** 'lunas' | 'belum' (1–3 bulan) | 'nunggak' (lebih dari 3 bulan, atau belum pernah bayar dan bulan mulainya tidak diketahui). */
+function tandaBayar_(x, mulai, kini) {
+  if (x.blth && !mulai) return 'lunas';
+  return !mulai || selisihBulan_(mulai, kini) + 1 >= COCOK_NUNGGAK ? 'nunggak' : 'belum';
+}
 /** NPP usulan yang ditandai "Bukan" oleh petugas (pengaturan NPP_BUKAN). */
 function nppBukan_(set) { const o = {}; (String((set || {}).NPP_BUKAN || '').match(/\d{5,12}/g) || []).forEach(n => { o[n] = true; }); return o; }
 
@@ -4499,7 +4552,7 @@ function apiCocok() {
     } else if (x && adaMonApaPun && adaMon[g.jenis]) o.beda.push('tidak');
     if (x && x.tglItw) {
       o.itw = { blth: x.blth, tgl: x.tglItw, belum: x.blth ? belumBulan(x.blth) : null };
-      if (!(o.mon && o.mon.na)) o.bayar = !x.blth || o.itw.belum >= COCOK_NUNGGAK ? 'nunggak' : o.itw.belum > 0 ? 'belum' : 'lunas';
+      if (!(o.mon && o.mon.na)) o.bayar = tandaBayar_(x, mulaiBelum_(x, P, kini), kini); // 2.9.2: NPP yang baru masuk dan belum pernah bayar tidak langsung merah
     }
     out.npp.push(o);
   });
@@ -4514,6 +4567,53 @@ function apiCocok() {
       punya: milik && M.npp[milik].aktif ? milik : '' });
   });
   out.usul.sort((a, b) => (a.kec ? 0 : 1) - (b.kec ? 0 : 1) || a.kec.localeCompare(b.kec) || a.desa.localeCompare(b.desa) || ur(a.kel) - ur(b.kel) || a.nama.localeCompare(b.nama));
+  return out;
+}
+
+/**
+ * 2.9.2 (22 Des 2026, permintaan Hafidz): rekap iuran yang belum dibayar per NPP.
+ * Bulan yang belum dibayar menurut ITW/ITB; jumlahnya dihitung mesin yang sama dengan tagihan (pekerja × acuan upah tiap bulan, sudah dikurangi
+ * keringanan). Saldo IBR (IJT) dikirim terpisah. Belum termasuk denda. NPP nonaktif di Monitoring tidak dihitung.
+ * { ada, meta, kini, lalu, ibr, npp: [{ npp, kel, kelNama, gabung, jenis, kec, desa, nama, program, blth, bayar, mulai, bulan: [{ym, tk, iuran}], saldo, kurang, acuanKini, kodeBayar }],
+ *   luar: [{ npp, kel, jenis, kec, sebab: 'laporan'|'nonaktif' }] }
+ * kurang = orang yang iurannya belum bisa dihitung (acuan upah kosong). acuanKini = bulan terakhir yang acuan upahnya belum tercatat, jadi memakai acuan sekarang.
+ * luar = NPP aktif yang tidak bisa dihitung: tidak ada di laporan ITW/ITB (mis. Pekerja Rentan) atau sudah nonaktif di Monitoring.
+ */
+function apiTunggakan() {
+  const L = lapBaca_(), meta = lapMeta_() || {}, kini = nowYm_();
+  const out = { ada: !!L && !!meta.tglItw, meta, kini, lalu: addMonths_(kini, -1), ibr: apiInfoIbr().lastImport, npp: [], luar: [] };
+  if (!out.ada) return out;
+  const M = loadMaster_(), saldo = ibrSaldo_(), orang = {}, perlu = {}, simpan = {};
+  Object.keys(M.npp).forEach(n => {
+    const r = M.npp[n], x = L[n]; if (!r.aktif) return;
+    if (!x || !x.tglItw || x.na) out.luar.push({ npp: n, kel: r.kel, jenis: (M.kel[r.kel] || {}).jenis || 'PU', kec: r.kec, sebab: x && x.na ? 'nonaktif' : 'laporan' });
+    else if (!(x.blth && x.blth >= kini)) perlu[n] = true;
+  });
+  readPeserta_().list.forEach(p => { const n = nppOf_(M, p); if (perlu[n]) (orang[n] = orang[n] || []).push(p); });
+  /* iuran satu orang hanya bergantung pada NPP, bulan, Bebas JP, dan acuan upah khusus orang itu */
+  const iuran = (n, p, b) => {
+    const k = n + '|' + b + '|' + (p.bebasJP && p.bebasJP <= b ? 1 : 0) + '|' + (M.acuanPeserta[p.id] ? p.id : '');
+    if (!(k in simpan)) {
+      let r = iuranOrang_(M, p, b), lama = false;
+      if (r.error && b < kini) { r = iuranOrang_(M, Object.assign({}, p, { bebasJP: p.bebasJP && p.bebasJP <= b ? p.bebasJP : '' }), kini); lama = !r.error; } // acuan upah bulan itu belum tercatat → acuan sekarang
+      simpan[k] = { v: r.error ? null : r.net, lama };
+    }
+    return simpan[k];
+  };
+  Object.keys(perlu).forEach(n => {
+    const r = M.npp[n], g = M.kel[r.kel] || { nama: r.kel, jenis: 'PU' }, x = L[n], P = orang[n] || [], mulai = mulaiBelum_(x, P, kini), bulan = [];
+    let kurang = 0, acuanKini = '';
+    for (let b = mulai || kini; b <= kini; b = addMonths_(b, 1)) {
+      const akhir = monthEnd_(b); let tk = 0, jml = 0, salah = 0;
+      P.forEach(p => { if (!billable_(p, akhir)) return; tk++; const i = iuran(n, p, b); if (i.v === null) salah++; else jml += i.v; if (i.lama) acuanKini = b; });
+      bulan.push({ ym: b, tk, iuran: Math.round(jml) });
+      kurang = Math.max(kurang, salah);
+    }
+    out.npp.push({ npp: n, kel: r.kel, kelNama: r.lain.length ? namaKels_(M, kelsNpp_(M, r)) : g.nama, gabung: !!r.lain.length, jenis: g.jenis, kec: r.kec, desa: r.desa, nama: r.nama,
+      program: r.program || g.programAwal || '', blth: x.blth, bayar: tandaBayar_(x, mulai, kini), mulai, bulan, saldo: Math.max(0, Math.round(saldo[n] || 0)), kurang, acuanKini, kodeBayar: kodeBayar_(M, n) });
+  });
+  const ur = k => (M.kel[k] || {}).urutan || 99;
+  out.npp.sort((a, b) => a.kec.localeCompare(b.kec) || a.desa.localeCompare(b.desa) || ur(a.kel) - ur(b.kel));
   return out;
 }
 
@@ -4588,6 +4688,120 @@ function laporanSistemDariGudang_(d) {
     try { sh.hideSheet(); } catch (e) { /* satu-satunya sheet yang tampil */ }
     pr.setProperty('LAPORAN_SISTEM', JSON.stringify({ waktu: new Date().toISOString(), tglMon: String(d.tglMon || ''), tglItw: String(d.tglItw || ''), npp: cocok, usul }));
     return { ok: true, npp: cocok, usul, pesan };
+  });
+}
+
+
+/* === mesin: Periksa.gs (sama dengan spreadsheet) === */
+/**
+ * MyTagihan Desa — Periksa.gs (2.9.2, 22 Des 2026, keputusan Hafidz)
+ *  1. Periksa data : usia pensiun (peserta JP), NIK yang janggal, dan kelengkapan NPP. Hanya membaca; tidak ada yang berubah sendiri.
+ *  2. Garapan desa : tanda tindak lanjut & catatan untuk desa yang tinggal kurang satu kelompok (sheet garapan_desa).
+ * Dipakai bersama oleh spreadsheet dan aplikasi (mesin yang sama).
+ */
+
+/** Peserta yang mencapai usia pensiun dalam sekian bulan ke depan ikut diingatkan. */
+const PENSIUN_DEKAT_BULAN = 6;
+/** Batas usia saat mendaftar untuk bukan penerima upah (Pekerja Rentan): belum 65 tahun. */
+const USIA_MAKS_BPU = 65;
+
+/** Usia pensiun program JP di tahun th (PP 45/2015 Pasal 15): 56 tahun, sejak 2019 57 tahun, lalu +1 tiap 3 tahun sampai 65. */
+function usiaPensiun_(th) { return th < 2019 ? 56 : Math.min(65, 57 + Math.floor((th - 2019) / 3)); }
+
+/** Tanggal lahir dari NIK (angka ke-7 s.d. 12 = tanggal, bulan, tahun; perempuan: tanggal + 40). null = tidak terbaca / usianya tidak wajar (< 15 atau > 95 tahun). */
+function lahirNik_(nik, kini) {
+  if (!/^\d{16}$/.test(nik)) return null;
+  let d = Number(nik.slice(6, 8));
+  const m = Number(nik.slice(8, 10)), th = kini.getFullYear();
+  if (d > 40) d -= 40;
+  let y = 2000 + Number(nik.slice(10, 12));
+  if (th - y < 15) y -= 100;
+  const t = new Date(y, m - 1, d);
+  return m >= 1 && m <= 12 && d >= 1 && t.getMonth() === m - 1 && t.getDate() === d && th - y <= 95 ? t : null;
+}
+/** Umur penuh (tahun) pada tanggal t. */
+function umurPada_(lahir, t) { const u = t.getFullYear() - lahir.getFullYear(); return new Date(t.getFullYear(), lahir.getMonth(), lahir.getDate()) > t ? u - 1 : u; }
+/** Ulang tahun pertama yang umurnya sudah sama dengan usia pensiun di tahun itu → { usia, tgl }. */
+function capaiPensiun_(lahir) {
+  let u = 56;
+  while (u < 65 && u < usiaPensiun_(lahir.getFullYear() + u)) u++;
+  return { usia: u, tgl: new Date(lahir.getFullYear() + u, lahir.getMonth(), lahir.getDate()) };
+}
+
+/**
+ * { usia (usia pensiun tahun ini), tahunNaik, pensiun: [{...orang, capai, usia, mulai, sudah}], n: { nik16, lahir, ganda, rentan65, tgl, nppKosong, acuan, tanpaNpp, kode, gabung },
+ *   daftar: { nik16: [orang], ... } } — orang = { id, nama, nik, kelNama, kec, desa, npp, ket }. Daftar dibatasi 300, jumlahnya tetap utuh.
+ */
+function apiPeriksaData() {
+  const M = loadMaster_(), kini = new Date(), hari = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate()), batas = new Date(kini.getFullYear(), kini.getMonth() + PENSIUN_DEKAT_BULAN, kini.getDate());
+  const daftar = { nik16: [], lahir: [], ganda: [], rentan65: [], tgl: [], nppKosong: [], acuan: [] }, pensiun = [], perNik = {}, isiNpp = {};
+  let tanpaNpp = 0;
+  const orang = (p, ket) => { const o = pesertaOut_(M, p); return { id: p.id, nama: p.nama, nik: p.nik, kelNama: o.kelNama, kec: p.kec, desa: p.desa, npp: o.npp, ket: ket || '' }; };
+  readPeserta_().list.forEach(p => {
+    if (p.status !== 'Aktif') return;
+    const n = nppOf_(M, p), r = M.npp[n], g = r && M.kel[r.kel];
+    if (n) isiNpp[n] = (isiNpp[n] || 0) + 1; else tanpaNpp++;
+    if (!p.tgl || p.tgl > hari) daftar.tgl.push(orang(p, p.tgl ? 'tanggal masuk ' + dmy_(p.tgl) : 'tanggal masuk kosong'));
+    if (!/^\d{16}$/.test(p.nik)) { daftar.nik16.push(orang(p, p.nik ? p.nik.replace(/\s/g, '').length + ' angka' : 'NIK kosong')); return; }
+    (perNik[p.nik] = perNik[p.nik] || []).push(p);
+    const lahir = lahirNik_(p.nik, kini);
+    if (!lahir) { daftar.lahir.push(orang(p, 'tanggal lahir di NIK tidak wajar')); return; }
+    if (!g) return;
+    if (g.jenis === 'BPU') {
+      const u = p.tgl ? umurPada_(lahir, p.tgl) : 0;
+      if (u >= USIA_MAKS_BPU) daftar.rentan65.push(orang(p, u + ' tahun saat masuk ' + dmy_(p.tgl)));
+    } else if (komponenProgram_(r.program || g.programAwal).JP && !p.bebasJP) {
+      const c = capaiPensiun_(lahir);
+      if (c.tgl <= batas) pensiun.push(Object.assign(orang(p), { lahir: ymd_(lahir), capai: ymd_(c.tgl), usia: c.usia, mulai: addMonths_(ym_(c.tgl), 1), sudah: c.tgl <= hari }));
+    }
+  });
+  Object.keys(perNik).forEach(k => {
+    const L = perNik[k]; if (L.length < 2) return;
+    const beda = L.some(p => p.nama.toLowerCase() !== L[0].nama.toLowerCase()), npps = L.map(p => nppOf_(M, p)), kembar = npps.some((n, i) => n && npps.indexOf(n) !== i);
+    const tempat = L.map(p => { const o = pesertaOut_(M, p); return (beda ? p.nama + ', ' : '') + o.kelNama + ' ' + (p.desa || 'Kec. ' + p.kec); });
+    daftar.ganda.push(orang(L[0], (beda ? 'NIK sama, nama berbeda: ' : kembar ? 'tercatat dua kali di NPP yang sama: ' : 'aktif di ' + L.length + ' tempat: ') + tempat.join(beda ? '; ' : ' dan ')));
+  });
+  const ym = nowYm_(), npps = Object.keys(M.npp).map(n => M.npp[n]).filter(r => r.aktif), baris = (r, ket) => ({ npp: r.npp, nama: r.nama, kelNama: r.lain.length ? namaKels_(M, kelsNpp_(M, r)) : (M.kel[r.kel] || {}).nama || r.kel, kec: r.kec, desa: r.desa, ket: ket || '' });
+  npps.forEach(r => {
+    if (!isiNpp[r.npp]) return daftar.nppKosong.push(baris(r));
+    const a = acuanFor_(M, 'Upah', r.npp, r.kel, ym).nilai;
+    if (!(a > 0)) daftar.acuan.push(baris(r, isiNpp[r.npp] + ' orang belum bisa dihitung iurannya'));
+  });
+  const n = { tanpaNpp, kode: npps.filter(r => (M.kel[r.kel] || {}).jenis === 'BPU' && !r.kodeBayar).length, gabung: npps.filter(r => saranLain_(M, r).length).length };
+  Object.keys(daftar).forEach(k => { n[k] = daftar[k].length; daftar[k] = daftar[k].slice(0, 300); });
+  pensiun.sort((a, b) => a.capai.localeCompare(b.capai) || a.nama.localeCompare(b.nama));
+  const th = kini.getFullYear(); let naik = th + 1; while (naik < th + 4 && usiaPensiun_(naik) === usiaPensiun_(th)) naik++;
+  return { usia: usiaPensiun_(th), tahunNaik: usiaPensiun_(naik) > usiaPensiun_(th) ? naik : 0, bulanDekat: PENSIUN_DEKAT_BULAN, pensiun, n, daftar };
+}
+
+// ---------------------------------------------------------------------------
+//  Garapan desa: desa yang tinggal kurang satu kelompok
+// ---------------------------------------------------------------------------
+const GARAP_STATUS = ['Belum dihubungi', 'Dihubungi', 'Siap daftar'];
+
+/** { kunci: { status, catatan, oleh, waktu } } — kunci = kelompok|kecamatan|desa huruf kecil. */
+function apiGarapan() {
+  const sh = getSS().getSheetByName(SH.GRP), out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  const t = table_(SH.GRP, 'Kunci');
+  t.rows.forEach(r => { const o = t.obj(r), k = norm_(o.Kunci); if (k) out[k] = { status: GARAP_STATUS.indexOf(String(o.Status)) < 0 ? GARAP_STATUS[0] : String(o.Status), catatan: String(o.Catatan || ''), oleh: String(o['Diubah Oleh'] || ''), waktu: o.Waktu instanceof Date ? o.Waktu.toISOString() : String(o.Waktu || '') }; });
+  return out;
+}
+
+/** d = { kec, desa, grup (kode kelompok kelengkapan), grupNama, status, catatan }. Bisa diurungkan lewat Riwayat. */
+function apiSimpanGarapan(d) {
+  return withLock_(() => {
+    const kec = String(d.kec || '').trim(), desa = String(d.desa || '').trim(), grup = String(d.grup || '').trim(), status = String(d.status || '');
+    if (!kec || !desa || !grup) throw new Error('Pilih desanya dulu.');
+    if (GARAP_STATUS.indexOf(status) < 0) throw new Error('Tanda tindak lanjut tidak dikenal.');
+    const catatan = String(d.catatan || '').replace(/\s+/g, ' ').trim().replace(/^[=+@]+/, '').slice(0, 300), kunci = locKey_(grup, kec, desa);
+    ensureSheet_(SH.GRP, SCHEMA.garapan_desa);
+    const tx = new Tx('Tindak lanjut desa', 'Desa ' + desa + ', ' + kec + ' · ' + (d.grupNama || grup) + ' · ' + status + (catatan ? ' · ' + catatan : '')), i = tx.find(SH.GRP, kunci), t = tx.t(SH.GRP);
+    if (i >= 0 ? norm_(t.rows[i][t.ix('Status')]) === status && norm_(t.rows[i][t.ix('Catatan')]) === catatan : status === GARAP_STATUS[0] && !catatan) return { message: 'Tidak ada perubahan.', logId: null, undoable: false };
+    const isi = { Status: status, Catatan: catatan, 'Diubah Oleh': currentUser_(), Waktu: new Date() };
+    if (i >= 0) tx.update(SH.GRP, kunci, isi);
+    else tx.insert(SH.GRP, Object.assign({ Kunci: kunci, Kecamatan: kec, Desa: desa, Kelompok: grup }, isi), { Kunci: '@', Catatan: '@' });
+    return tx.commit({ message: 'Desa ' + desa + ': ' + status.toLowerCase() + '.' });
   });
 }
 
@@ -4711,6 +4925,7 @@ function apiMap_() {
     // Laporan, dasbor & riwayat
     laporan: apiLaporan, profilWilayah: apiProfilWilayah, simpanPdf: apiSimpanPdf, riwayat: apiRiwayat, batalkan: apiBatalkan, dasbor: apiDasbor,
     pekerjaan: apiPekerjaan, cocok: apiCocok, cocokIuran: apiCocokIuran, // 2.9.0: dibandingkan dengan Monitoring & ITW/ITB
+    tunggakan: apiTunggakan, periksaData: apiPeriksaData, garapan: apiGarapan, simpanGarapan: apiSimpanGarapan, // 2.9.2
     hapusCache: function () { CacheService.getScriptCache().remove('dropdown_v2'); return { message: 'Cache daftar kecamatan/desa dihapus.' }; }
   };
 }
@@ -6239,7 +6454,7 @@ window.KitTema = KitTema; // dipakai skrip tampilan
  *  antrean sinkron. Isi disandikan AES-GCM 256 dengan kunci turunan PIN (PBKDF2-SHA256); tanpa PIN
  *  yang benar data tidak terbaca. Mulai 4.0 PIN wajib (lihat pastikanPin di 90-jembatan.js).
  * ---------------------------------------------------------------------- */
-var VERSI_APP = '5.0.0'; // 5.0.0 (22 Des 2026): Beranda (pekerjaan bulan ini, perlu perhatian; Dasbor komputer menyatu), menu Pekerja cari dulu, Tagihan tiga langkah (pilih, periksa angka, ambil hasil) · 4.9.0 (22 Des 2026): Cocokkan laporan — program, pekerja, NPP nonaktif (Monitoring) & bulan terakhir iuran (ITW-ITB) per NPP, Samakan program, NPP belum dicatat · 4.8.0 (22 Des 2026): menu Cakupan (kabupaten → kecamatan → desa → pekerja, semua desa, per kelompok), kotak cari, menu Pekerja & Lainnya, tombol kembali HP · 4.7.0 (22 Des 2026): NPP gabungan (satu NPP beberapa kelompok), Pilah nama, kelengkapan desa 5 kelompok, tabel rincian pekerja per kelompok (perlu server 2.8.0) · 4.6.0 (21 Des 2026): tampilan Nusantara Modern (huruf Plus Jakarta Sans tertanam, menu putih, pita kepala ungu bermotif kawung, aturan angka & label) + MODE MALAM (ikut setelan perangkat; menu ⋮ / menu samping; Data & sinkron › Tampilan) · 4.5.1 (21 Des 2026): layar PIN & gerbang berlatar motif kawung + tumpal (kit/batik.js) · 4.5.0 (3 Des 2026): Surat tagihan Word (.docx) bulanan & triwulanan — nomor, tanggal, kontak, rekening, kode pengonsep diisi petugas (diingat di sheet pengaturan) · 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
+var VERSI_APP = '5.1.0'; // 5.1.0 (22 Des 2026): Rekap tunggakan (per desa, kelompok, kecamatan, Excel), Desa hampir lengkap (tanda & catatan), Periksa data (usia pensiun, NIK, kelengkapan), Bagikan ke WhatsApp · 5.0.0 (22 Des 2026): Beranda (pekerjaan bulan ini, perlu perhatian; Dasbor komputer menyatu), menu Pekerja cari dulu, Tagihan tiga langkah (pilih, periksa angka, ambil hasil) · 4.9.0 (22 Des 2026): Cocokkan laporan — program, pekerja, NPP nonaktif (Monitoring) & bulan terakhir iuran (ITW-ITB) per NPP, Samakan program, NPP belum dicatat · 4.8.0 (22 Des 2026): menu Cakupan (kabupaten → kecamatan → desa → pekerja, semua desa, per kelompok), kotak cari, menu Pekerja & Lainnya, tombol kembali HP · 4.7.0 (22 Des 2026): NPP gabungan (satu NPP beberapa kelompok), Pilah nama, kelengkapan desa 5 kelompok, tabel rincian pekerja per kelompok (perlu server 2.8.0) · 4.6.0 (21 Des 2026): tampilan Nusantara Modern (huruf Plus Jakarta Sans tertanam, menu putih, pita kepala ungu bermotif kawung, aturan angka & label) + MODE MALAM (ikut setelan perangkat; menu ⋮ / menu samping; Data & sinkron › Tampilan) · 4.5.1 (21 Des 2026): layar PIN & gerbang berlatar motif kawung + tumpal (kit/batik.js) · 4.5.0 (3 Des 2026): Surat tagihan Word (.docx) bulanan & triwulanan — nomor, tanggal, kontak, rekening, kode pengonsep diisi petugas (diingat di sheet pengaturan) · 4.4.1 (3 Des 2026): tagihan fix menerima bentuk tagihan lama (Total Iuran, judul baris 4, koma ribuan), semua sheet diperiksa, file .xls · 4.4.0 (3 Des 2026): tagihan bulan terakhir triwulan wajib unggah tagihan fix 2 bulan sebelumnya (kekurangan ditagihkan, kelebihan lewat IBR), Riwayat mutasi per bulan dicatat, menu berikon & berwarna · 4.3.3 (3 Des 2026): impor massal — upah tiap peserta sesuai laporan (upah khusus peserta), pekerja yang aktif di NPP lain tetap dicatat; tambah peserta boleh di beberapa NPP · 4.3.2 (3 Des 2026): PDF Pekerja Rentan "Rincian TK Aktif per Wadah" — halaman lanjutan tanpa kepala, cek baris TOTAL, kolom JKK/JKM · 4.3.1 (2 Des 2026): PDF Impor massal dibaca semua halaman + ringkasan per halaman · 4.3.0 (30 Nov 2026): centang NPP yang ikut surat tagihan + Unduh Excel tagihan di perangkat · 4.2.0 (LENSA Suite 5D): menu nyala/mati per peran
 var NAMA_DB = 'mytagihan_desa_3';
 var ID_HALAMAN = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var SIMPAN = { db: null, jenis: 'memori', tertunda: null, galat: '', terakhir: '', dimuat: 0, kunci: null, garam: null, setelahMuatUlang: null, rekTerkunci: null };
@@ -6410,10 +6625,10 @@ async function hapusSemua() {
  * ---------------------------------------------------------------------- */
 var FN_TULIS = ['tambahPeserta', 'nonaktifkan', 'ubahPeserta', 'bebasJP', 'imporPeserta', 'ubahAcuanKelompok', 'simpanNpp',
   'ubahNppMassal', 'tambahKeringanan', 'akhiriKeringanan', 'simpanPengaturan', 'simpanTarget', 'imporIbr', 'batalkan',
-  'buatTagihan', 'buatLampiran', 'hapusCache', 'imporNpp', 'pilahKelompok'];
+  'buatTagihan', 'buatLampiran', 'hapusCache', 'imporNpp', 'pilahKelompok', 'simpanGarapan'];
 var FN_LANGSUNG = ['arsipkan', 'arsipAda', 'pdfSheet', 'daftarArsip', 'templateImpor', 'simpanPdf'];
 var TAB_APP = ['Database', 'kelompok', 'npp', 'acuan_upah', 'keringanan', 'tarif', 'pengaturan', 'potensi', 'dropdown',
-  'IBR', 'IBR (sebelumnya)', 'arsip saldo ibr', 'log_aplikasi', 'log_detail', 'laporan_sistem'];
+  'IBR', 'IBR (sebelumnya)', 'arsip saldo ibr', 'log_aplikasi', 'log_detail', 'laporan_sistem', 'garapan_desa'];
 var SINK = { janji: null, tunda: null, setelah: null, saatMulai: null, saatSelesai: null, berjalan: false };
 
 function sinkronAktif() { var s = APP.sinkron; return !!(s && s.url && (s.token || s.kunci)); }
@@ -7251,9 +7466,9 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   const LEBAR = () => window.matchMedia('(min-width: 760px)').matches;
   const S = { boot: null, stack: [], view: 'beranda', params: {}, tagihan: null, selKeluar: new Map(), dasbor: null };
   // 4.8.0: menu Beranda · Cakupan · Pekerja (Peserta + Mutasi) · Tagihan · Lainnya (di komputer: Pengaturan)
-  const TAB_OF = { dasbor: 'pengaturan', beranda: 'beranda', cakupan: 'cakupan', cocok: 'cakupan', laporan: 'cakupan', wilayah: 'cakupan', pilah: 'cakupan', mutasi: 'pekerja', peserta: 'pekerja', detail: 'pekerja', tagihan: 'tagihan', arsip: 'tagihan', data: 'data', cari: '' };
+  const TAB_OF = { dasbor: 'pengaturan', beranda: 'beranda', cakupan: 'cakupan', cocok: 'cakupan', garapan: 'cakupan', laporan: 'cakupan', wilayah: 'cakupan', pilah: 'cakupan', mutasi: 'pekerja', peserta: 'pekerja', detail: 'pekerja', periksa: 'pekerja', tagihan: 'tagihan', arsip: 'tagihan', tunggakan: 'tagihan', data: 'data', cari: '' };
   /** Nama menu di Pusat Kendali LENSA (tidak berubah): dipakai untuk menyalakan / mematikan layar per peran. */
-  const MENU_OF = { dasbor: 'dasbor', beranda: 'beranda', cakupan: 'beranda', cocok: 'beranda', laporan: 'beranda', wilayah: 'beranda', cari: 'beranda', pilah: 'peserta', mutasi: 'mutasi', peserta: 'peserta', detail: 'peserta', tagihan: 'tagihan', arsip: 'tagihan', data: 'data' };
+  const MENU_OF = { dasbor: 'dasbor', beranda: 'beranda', cakupan: 'beranda', cocok: 'beranda', garapan: 'beranda', laporan: 'beranda', wilayah: 'beranda', cari: 'beranda', pilah: 'peserta', mutasi: 'mutasi', peserta: 'peserta', detail: 'peserta', periksa: 'peserta', tagihan: 'tagihan', arsip: 'tagihan', tunggakan: 'tagihan', data: 'data' };
 
   async function boot(force) {
     if (S.boot && !force) return S.boot;
@@ -7396,26 +7611,33 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     return !L.length ? '' : kartuD('Pekerjaan ' + bln, hitung.filter(x => x.tanda[0] === 'ok').length + ' dari ' + hitung.length + ' selesai', '<div class="flush-list">' + L.map((x, i) =>
       '<button class="row" data-kerja="' + i + '"><span class="m"><span class="t1" style="display:block">' + esc(x.t) + '</span><span class="t2" style="display:block;white-space:normal">' + esc(x.s) + '</span></span>' + (x.tanda ? '<span class="b ' + x.tanda[0] + '">' + x.tanda[1] + '</span>' : '') + '<span class="chev"></span></button>').join('') + '</div>');
   }
-  /** Yang perlu perhatian, urut: menghambat tagihan → beda dengan laporan sistem → cakupan desa → catatan. C = data Cakupan (null = belum dihitung). */
-  function daftarPerhatian(C) {
+  /** Yang perlu perhatian, urut: menghambat tagihan → iuran belum dibayar & beda dengan laporan sistem → data pekerja → cakupan desa → catatan.
+   *  C = data Cakupan, T = rekap tunggakan, P = periksa data (null = belum dihitung). */
+  function daftarPerhatian(C, T, P) {
     const st = M3.status(), out = [], jp = [], tambah = (n, teks, f) => { if (n) out.push({ t: num(n) + ' ' + teks, f }); }, D = C && C.coc;
     if (st.aktif && st.galat) out.push({ t: 'Sinkron tertunda: ' + st.galat, f: () => tab('data') });
     if (!menuMati().includes('pengaturan')) (S.boot.perhatian || []).forEach(p => (p.jenis === 'jp' ? jp : out).push({ t: p.teks, f: () => bukaPerhatian(p.aksi) }));
     if (D && D.ada) {
       const h = hitungCocok(D, '');
-      tambah(h.nunggak, 'NPP belum bayar iuran lebih dari 3 bulan', () => go('cocok', { jenis: 'nunggak' })); tambah(h.prog, 'NPP programnya beda dengan Monitoring', () => go('cocok', { jenis: 'prog' }));
+      const boleh = viewBoleh('tunggakan'), L = boleh && T && T.ada ? barisTunggak(T, { lama: 'nunggak', sampai: 'lalu' }) : null;
+      tambah(h.nunggak, 'NPP belum bayar iuran lebih dari 3 bulan' + (L ? ', ±' + rpRingkas(jmlSisa(L)) : ''), () => (boleh ? go('tunggakan') : go('cocok', { jenis: 'nunggak' }))); tambah(h.prog, 'NPP programnya beda dengan Monitoring', () => go('cocok', { jenis: 'prog' }));
       tambah(h.na, 'NPP sudah nonaktif di Monitoring', () => go('cocok', { jenis: 'na' })); tambah(h.usul, 'lembaga desa di Monitoring belum dicatat', () => go('cocok', { jenis: 'usul' }));
+    }
+    if (P && viewBoleh('periksa')) {
+      const sudah = P.pensiun.filter(o => o.sudah).length, dekat = P.pensiun.length - sudah, nik = ['nik16', 'lahir', 'rentan65'].reduce((s, k) => s + P.n[k], 0);
+      tambah(sudah, 'pekerja sudah usia pensiun, JP masih ditagih', () => go('periksa', { lihat: 'sudah' })); tambah(dekat, 'pekerja mencapai usia pensiun ' + P.bulanDekat + ' bulan ke depan', () => go('periksa', { lihat: 'dekat' }));
+      tambah(nik, 'NIK perlu diperiksa', () => go('periksa'));
     }
     if (C) {
       const ke = saring => () => go('cakupan', { lihat: 'desa', saring }), n = f => C.desa.filter(f).length;
-      tambah(n(x => x.isi === C.nWajib - 1), 'desa tinggal 1 kelompok lagi untuk lengkap', ke('satu')); tambah(n(x => !x.n), 'desa belum punya peserta sama sekali', ke('nol'));
+      tambah(n(x => x.isi === C.nWajib - 1), 'desa tinggal 1 kelompok lagi untuk lengkap', () => go('garapan')); tambah(n(x => !x.n), 'desa belum punya peserta sama sekali', ke('nol'));
       tambah(n(x => x.prog === '3P'), 'desa, ' + C.utamaNama + '-nya baru 3P (belum JP)', ke('a3P'));
     }
     return out.concat(jp);
   }
   const PERHATIAN_TAMPIL = 6;
-  function kartuPerhatian(C) {
-    const L = daftarPerhatian(C), sisa = L.length - PERHATIAN_TAMPIL, semua = S.params.semuaPerhatian || sisa <= 1;
+  function kartuPerhatian(C, T, P) {
+    const L = daftarPerhatian(C, T, P), sisa = L.length - PERHATIAN_TAMPIL, semua = S.params.semuaPerhatian || sisa <= 1;
     return kartuD('Perlu perhatian', L.length ? L.length + ' hal' : C ? 'semua lengkap' : 'memeriksa…', !L.length ? '<div class="lengkap"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' + (C ? 'Tidak ada yang perlu dilengkapi.' : 'Memeriksa cakupan dan laporan…') + '</div>'
       : '<div class="flush-list">' + L.slice(0, semua ? L.length : PERHATIAN_TAMPIL).map((x, i) => '<button class="row" data-perlu="' + i + '"><span class="m" style="white-space:normal">' + esc(x.t) + '</span><span class="chev"></span></button>').join('') +
         (semua ? '' : '<button class="row" data-perlu-semua="1"><span class="m"><span class="link">Lihat ' + sisa + ' lainnya</span></span></button>') + '</div>');
@@ -7423,18 +7645,22 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   /** Mengisi #b-kerja & #b-perlu: langsung dari data ringan, lalu dilengkapi setelah cakupan & laporan pembanding dihitung (tanpa menahan layar). */
   async function isiKerja(v, ke) {
     const P = await api('pekerjaan', {}); if (ke !== S.ke) return;
-    const gambar = C => {
+    const gambar = (C, T, D) => {
       const a = $('#b-kerja', v), b = $('#b-perlu', v); if (!a || !b) return;
-      a.innerHTML = kartuPekerjaan(P, C && C.coc); b.innerHTML = kartuPerhatian(C);
-      const L = daftarPekerjaan(P, C && C.coc), H = daftarPerhatian(C);
+      a.innerHTML = kartuPekerjaan(P, C && C.coc); b.innerHTML = kartuPerhatian(C, T, D);
+      const L = daftarPekerjaan(P, C && C.coc), H = daftarPerhatian(C, T, D);
       $$('[data-kerja]', a).forEach(x => x.onclick = () => L[+x.dataset.kerja].f()); $$('[data-perlu]', b).forEach(x => x.onclick = () => H[+x.dataset.perlu].f());
-      const s = $('[data-perlu-semua]', b); if (s) s.onclick = () => { S.params.semuaPerhatian = true; gambar(C); };
+      const s = $('[data-perlu-semua]', b); if (s) s.onclick = () => { S.params.semuaPerhatian = true; gambar(C, T, D); };
     };
-    const siap = S.cak && S.cak.boot === S.boot && S.cak.tgl === today() ? S.cak : null;
-    gambar(siap); if (siap) return;
-    await new Promise(r => setTimeout(r, 30));
-    let C; try { C = await cakData(); } catch (e) { console.error(e); return; }
-    if (ke === S.ke) gambar(C);
+    const segar = x => (x && x.boot === S.boot && x.tgl === today() ? x : null), jeda = () => new Promise(r => setTimeout(r, 30));
+    let C = segar(S.cak), T = segar(S.tung), D = segar(S.prk);
+    gambar(C, T, D); if (C && T && D) return;
+    try {
+      if (!C) { await jeda(); C = await cakData(); if (ke !== S.ke) return; gambar(C, T, D); }
+      if (!T && viewBoleh('tunggakan')) { await jeda(); T = await tunggakData(); if (ke !== S.ke) return; }
+      if (!D && viewBoleh('periksa')) { await jeda(); D = await periksaData(); if (ke !== S.ke) return; }
+      gambar(C, T, D);
+    } catch (e) { console.error(e); }
   }
   /** 4.4: mutasi terakhir menurut TANGGAL DICATAT; bila riwayat belum ada → menurut tanggal berlaku. */
   async function isiMutasi(limit) {
@@ -7783,6 +8009,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       // 4.3.0: centang NPP yang ikut surat tagihan (diingat per NPP di kolom "Tagih Surat"; dibaca LENSA PK lewat Hub)
       acc('NPP yang ditagih', '<span id="t-ns">Memuat…</span>', '<div id="t-npp"><div class="small muted">Memuat daftar NPP…</div></div>', { id: 't-nppacc' }) +
       '<button class="btn p block" id="t-lanjut">Lanjut, periksa angka</button>' +
+      '<div class="card daftar-tg"><button class="row" id="t-tung">' + ikonKotak('rp', 'hijau') + '<span class="m"><span class="t1" style="display:block">Rekap tunggakan</span><span class="t2" style="display:block;white-space:normal">Desa dan kelompok yang belum membayar, dan jumlahnya</span></span><span class="chev"></span></button></div>' +
       acc('Dokumen & arsip lama', 'PDF dari tagihan terakhir di spreadsheet · arsip .xlsx di Drive · lampiran triwulan',
         '<div class="btns"><button class="btn" data-pdf="Tagihan">PDF Tagihan</button><button class="btn" data-pdf="Trf Bank Jatim">PDF Trf Bank Jatim</button></div><div class="btns"><button class="btn" data-pdf="Lampiran Triwulan">PDF Lampiran</button><button class="btn" id="t-arsip">Arsip di Drive</button></div>' +
         '<div class="sec" style="margin:6px 0 0">Buat lampiran triwulan</div><p class="small muted" style="margin:0">Rincian per peserta selama 3 bulan, untuk kelompok yang dipilih di atas.</p>' +
@@ -7813,7 +8040,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     $('#t-lanjut', v).onclick = () => lanjutPeriksa(Array.from(sel), $('#t-per .on', v).dataset.p, $('#t-bln', v).value);
     $('#l-go', v).onclick = () => buatLampiran(Array.from(sel), $('#l-bln', v).value, true, nppKecuali(Array.from(sel)));
     $$('[data-pdf]', v).forEach(b => b.onclick = () => pdfLokal(b.dataset.pdf, S.tagihan));
-    $('#t-arsip', v).onclick = () => go('arsip');
+    $('#t-arsip', v).onclick = () => go('arsip'); $('#t-tung', v).onclick = () => go('tunggakan');
   }
 
   /** Langkah 1 → 2: pilihan lengkap dulu (kelompok, bulan, tagihan fix, minimal satu NPP). */
@@ -8720,6 +8947,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
         '<div class="btns aksi-p">' + (mutasi ? '<button class="btn p" data-pm="masuk">Tambah pekerja</button><button class="btn" data-pm="keluar">Nonaktifkan</button>' : '') +
         (viewBoleh('impornpp') ? '<button class="btn" data-pm="impor">Impor PDF per NPP</button>' : '') + '</div>' +
         '<div class="kpis k3">' + kpiKotak('Peserta aktif', num(st.aktif), 'hero') + kpiKotak('Masuk ' + bln, '<span style="color:var(--ok)">' + num(st.masuk) + '</span>') + kpiKotak('Keluar ' + bln, '<span style="color:var(--danger)">' + num(st.keluar) + '</span>') + '</div>' +
+        '<div class="card daftar-tg"><button class="row" id="p-cek">' + ikonKotak('perhatian', 'biru') + '<span class="m"><span class="t1" style="display:block">Periksa data</span><span class="t2" style="display:block;white-space:normal" id="p-cek-s">Usia pensiun, NIK, dan kelengkapan</span></span><span class="chev"></span></button></div>' +
         kartuD('Mutasi terbaru', mt.sub, '<div class="flush-list">' + mt.isi + '</div>') + '</div>' +
       '<div id="p-hasil" class="tumpuk" hidden><div class="sec" id="p-info" style="margin:0">Memuat…</div><div class="card" id="p-list"></div></div>';
     let seq = 0;
@@ -8743,6 +8971,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       } catch (e) { if (my === seq) $('#p-info', v).textContent = e.message; }
     };
     bindMutasi(v);
+    $('#p-cek', v).onclick = () => go('periksa');
+    setTimeout(() => periksaData().then(P => { const e = $('#p-cek-s', v), s = P.pensiun.filter(o => o.sudah).length, n = nCek(P); if (e && (s || n)) e.textContent = [s ? num(s) + ' sudah usia pensiun, JP masih ditagih' : '', n ? n + ' hal perlu dilihat' : ''].filter(Boolean).join(' · '); }).catch(e => console.error(e)), 40); // 5.1.0
     $$('[data-pm]', v).forEach(b => b.onclick = () => (b.dataset.pm === 'impor' ? go('impornpp') : go('mutasi', { mode: b.dataset.pm })));
     $('#p-q', v).oninput = debounce(load, 300);
     $$('#p-st button', v).forEach(b => b.onclick = () => { $$('#p-st button', v).forEach(x => x.classList.toggle('on', x === b)); load(); });
@@ -8806,8 +9036,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   }
 
   function formBebasJP(o) {
-    sheet('<h2>Bebas JP · ' + esc(o.nama) + '</h2><p class="small muted">JP tidak ditagih mulai bulan ini. JHT tetap ditagih berapa pun usianya. Hanya berpengaruh pada NPP 4P.</p>' +
-      '<div class="field"><label for="j-m">Bebas JP mulai</label><input type="month" id="j-m" value="' + esc(o.bebasJP || thisMonth()) + '"></div>' +
+    sheet('<h2>Bebas JP · ' + esc(o.nama) + '</h2><p class="small muted">JP tidak ditagih mulai bulan ini. JHT tetap ditagih berapa pun usianya. Hanya berpengaruh pada NPP 4P.</p>' + (o.info ? '<div class="note info">' + esc(o.info) + '</div>' : '') +
+      '<div class="field"><label for="j-m">Bebas JP mulai</label><input type="month" id="j-m" value="' + esc(o.bebasJP || o.saran || thisMonth()) + '"></div>' +
       '<div class="field"><label for="j-k">Keterangan / dasar</label><input type="text" id="j-k" value="' + esc(o.ketBebasJP || 'Mencapai usia pensiun') + '"></div>' +
       '<div class="btns">' + (o.bebasJP ? '<button class="btn" id="j-del" style="color:var(--danger)">Hapus tanda</button>' : '<button class="btn" data-close>Batal</button>') + '<button class="btn p" id="j-save">Simpan</button></div>', (s, close) => {
       $('#j-save', s).onclick = async () => { const r = await write('bebasJP', [{ id: o.id, mulai: $('#j-m', s).value, ket: $('#j-k', s).value }]); if (r) { close(); render(); } };
@@ -8815,6 +9045,70 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     });
   }
 
+  // =====================================================================
+  //  PERIKSA DATA (5.1.0): usia pensiun peserta JP, NIK yang janggal, dan kelengkapan NPP. Dihitung otomatis, tidak ada yang berubah sendiri.
+  // =====================================================================
+  async function periksaData() {
+    await boot();
+    if (S.prk && S.prk.boot === S.boot && S.prk.tgl === today()) return S.prk;
+    const b = S.boot; S.prk = Object.assign(await api('periksaData'), { boot: b, tgl: today() });
+    return S.prk;
+  }
+  /** [kode, teks bila ada (N di depan), teks bila beres, tujuan lain (tanpa daftar sendiri)] */
+  const CEK_DATA = [
+    ['nik16', 'NIK bukan 16 angka', 'Semua NIK 16 angka'],
+    ['lahir', 'NIK dengan tanggal lahir janggal', 'Tanggal lahir di NIK wajar'],
+    ['ganda', 'NIK aktif di lebih dari satu tempat', 'Tidak ada NIK yang tercatat dua kali'],
+    ['rentan65', 'Pekerja Rentan sudah 65 tahun saat masuk', 'Pekerja Rentan masuk sebelum 65 tahun'],
+    ['tgl', 'tanggal masuk kosong atau di depan', 'Semua tanggal masuk terisi'],
+    ['tanpaNpp', 'pekerja belum punya NPP', 'Semua pekerja punya NPP', ['npp', { tanpaNpp: true }]],
+    ['nppKosong', 'NPP aktif tanpa pekerja', 'Semua NPP punya pekerja'],
+    ['acuan', 'NPP belum punya acuan upah', 'Semua NPP punya acuan upah'],
+    ['kode', 'NPP Pekerja Rentan belum punya kode bayar', 'Kode bayar Pekerja Rentan lengkap', ['npp', { bpuTanpaKode: true }]],
+    ['gabung', 'NPP mungkin gabungan, belum dipastikan', 'NPP gabungan sudah dipastikan', ['npp', { mungkinGabung: true }]]
+  ];
+  const KET_CEK = {
+    nik16: 'Perbaiki lewat Ubah data. NIK yang kurang angka membuat pekerja sulit dilayani saat klaim.', lahir: 'Angka ke-7 sampai ke-12 pada NIK adalah tanggal, bulan, dan tahun lahir. Di sini angkanya tidak membentuk tanggal, atau usianya di bawah 15 / di atas 95 tahun.',
+    ganda: 'Bisa memang benar, misalnya Aparat yang juga Kader. Yang perlu dibetulkan: orang yang sama tercatat dua kali di NPP yang sama.', rentan65: 'Pendaftaran bukan penerima upah hanya untuk yang belum 65 tahun. Umur dibaca dari NIK.',
+    tgl: 'Tanggal masuk menentukan mulai bulan apa pekerja ditagih.', nppKosong: 'NPP-nya aktif, tetapi belum ada nama pekerjanya. Isi lewat Impor PDF per NPP, atau nonaktifkan NPP-nya.', acuan: 'Tanpa acuan upah, iurannya belum bisa dihitung.'
+  };
+  const nCek = P => CEK_DATA.filter(c => P.n[c[0]]).length;
+  const TANDA_CEK = { ok: '<svg class="i ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', seru: '<svg class="i seru" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>' };
+  /** Bulan awal Bebas JP yang disarankan: sesudah bulan mencapai usia pensiun, paling awal bulan ini (tagihan yang sudah lewat tidak berubah). */
+  const saranJP = o => (o.mulai > thisMonth() ? o.mulai : thisMonth());
+  const barisPensiun = o => '<div class="row garap" style="cursor:default"><button class="m polos" data-id="' + esc(o.id) + '"><span class="t1" style="display:block">' + esc(o.nama) + '</span><span class="t2" style="display:block;white-space:normal">' + o.usia + ' tahun pada ' + tglID(o.capai) + ' · ' + esc(o.kelNama) + ' ' + esc(o.desa || o.kec) + '</span></button><button class="btn sm" data-jp="' + esc(o.id) + '">Bebas JP</button></div>';
+
+  async function vPeriksa(v, p) {
+    const ke = S.ke, P = await periksaData(); if (ke !== S.ke) return;
+    if (p.jenis) return daftarPeriksa(v, P, p.jenis);
+    setTitle('Periksa data', 'Dihitung otomatis');
+    const q = S.params = Object.assign({ lihat: '', banyak: 8 }, p), sudah = P.pensiun.filter(o => o.sudah), dekat = P.pensiun.filter(o => !o.sudah);
+    if (!q.lihat) q.lihat = sudah.length || !dekat.length ? 'sudah' : 'dekat';
+    const L = q.lihat === 'sudah' ? sudah : dekat, ada = CEK_DATA.filter(c => P.n[c[0]]), beres = CEK_DATA.filter(c => !P.n[c[0]]);
+    const pensiun = kartuD('Usia pensiun', P.pensiun.length ? 'peserta program JP · umur dibaca dari NIK' : 'tidak ada peserta JP yang mendekati usia pensiun', !P.pensiun.length ? '' :
+      segHtml('plihat', [['sudah', 'Sudah sampai · ' + num(sudah.length)], ['dekat', P.bulanDekat + ' bulan lagi · ' + num(dekat.length)]], q.lihat) +
+      '<p class="small muted" style="margin:0">' + (q.lihat === 'sudah' ? 'Sudah mencapai usia pensiun, tetapi JP-nya masih ikut ditagih. Tekan Bebas JP bila memang sudah berhenti; JKK, JKM, dan JHT tetap ditagih.' : 'Siapkan tanda Bebas JP mulai bulan sesudah ulang tahunnya.') + '</p>' +
+      '<div class="flush-list">' + (L.slice(0, q.banyak).map(barisPensiun).join('') || '<div class="empty">Tidak ada.</div>') + (L.length > q.banyak ? '<button class="row" data-lagi="1"><span class="m"><span class="link">Tampilkan ' + num(L.length - q.banyak) + ' lainnya</span></span></button>' : '') + '</div>');
+    const cek = kartuD('Kelengkapan data', ada.length ? ada.length + ' hal perlu dilihat · ' + beres.length + ' beres' : 'semua beres', '<div class="flush-list">' +
+      ada.map(c => '<button class="row cek" data-cek="' + c[0] + '">' + TANDA_CEK.seru + '<span class="m" style="white-space:normal">' + num(P.n[c[0]]) + ' ' + c[1] + '</span><span class="chev"></span></button>').join('') +
+      beres.map(c => '<div class="row cek" style="cursor:default">' + TANDA_CEK.ok + '<span class="m" style="white-space:normal">' + c[2] + '</span></div>').join('') + '</div>');
+    const ket = '<p class="small muted" style="margin:0">Usia pensiun program JP ' + P.usia + ' tahun' + (P.tahunNaik ? ', menjadi ' + (P.usia + 1) + ' tahun mulai ' + P.tahunNaik : '') + ' (PP 45/2015).</p>';
+    v.innerHTML = LEBAR() ? '<div class="grid-2"><div class="tumpuk">' + pensiun + ket + '</div><div class="tumpuk">' + cek + '</div></div>' : pensiun + ket + cek;
+    $$('[data-plihat]', v).forEach(b => b.onclick = () => { S.params = { lihat: b.dataset.plihat, banyak: 8 }; render(true); });
+    $$('[data-lagi]', v).forEach(b => b.onclick = () => { S.params.banyak = 999; render(true); });
+    $$('[data-id]', v).forEach(b => b.onclick = () => go('detail', { id: b.dataset.id }));
+    $$('[data-jp]', v).forEach(b => b.onclick = () => { const o = P.pensiun.find(x => x.id === b.dataset.jp); formBebasJP({ id: o.id, nama: o.nama, bebasJP: '', ketBebasJP: '', saran: saranJP(o), info: 'Lahir ' + tglID(o.lahir) + ' (dari NIK), ' + o.usia + ' tahun pada ' + tglID(o.capai) + '.' + (o.mulai < thisMonth() ? ' Bulan yang sudah lewat hanya diisi bila tagihannya memang perlu dihitung ulang.' : '') }); });
+    $$('[data-cek]', v).forEach(b => b.onclick = () => { const c = CEK_DATA.find(x => x[0] === b.dataset.cek); if (c[3]) go(c[3][0], c[3][1]); else go('periksa', { jenis: c[0] }); });
+  }
+  /** Daftar satu jenis pemeriksaan: pekerja → rincian orangnya, NPP → halaman desanya / Data NPP. */
+  function daftarPeriksa(v, P, jenis) {
+    const c = CEK_DATA.find(x => x[0] === jenis) || CEK_DATA[0], L = P.daftar[c[0]] || [], n = P.n[c[0]] || 0;
+    setTitle('Periksa data', n ? num(n) + ' ' + c[1] : c[2]);
+    v.innerHTML = (KET_CEK[c[0]] ? '<div class="note info">' + KET_CEK[c[0]] + '</div>' : '') + '<div class="card">' + (L.map((o, i) => '<button class="row" data-i="' + i + '"><span class="m"><span class="t1" style="display:block;white-space:normal">' + esc(o.nama) + '</span><span class="t2" style="display:block;white-space:normal">' +
+      (o.id ? esc(nikTutup(o.nik)) + ' · ' : 'NPP ' + esc(o.npp) + ' · ') + esc(o.kelNama) + ' · ' + esc(o.desa ? o.desa + ', ' + o.kec : 'Kec. ' + o.kec) + (o.ket ? '<br><span style="color:var(--warn)">' + esc(o.ket) + '</span>' : '') + '</span></span><span class="chev"></span></button>').join('') || '<div class="empty">' + c[2] + '.</div>') + '</div>' +
+      (n > L.length ? '<p class="small muted" style="text-align:center;margin:0">Tampil ' + num(L.length) + ' dari ' + num(n) + '. Sisanya muncul setelah yang ini dibetulkan.</p>' : '');
+    $$('[data-i]', v).forEach(b => b.onclick = () => { const o = L[+b.dataset.i]; if (o.id) go('detail', { id: o.id }); else if (c[0] === 'acuan') go('npp', { q: o.npp }); else go('cakupan', o.desa ? { kec: o.kec, desa: o.desa } : { kec: o.kec }); });
+  }
   // =====================================================================
   //  PILAH NAMA (4.7.0): orang di NPP gabungan dipilah ke kelompoknya — satu, beberapa (merangkap), atau dibiarkan
   // =====================================================================
@@ -8861,7 +9155,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   // 4.4 (3 Des 2026): kotak berikon & berwarna, isi langsung tampil sebagai tombol (tanpa buka-tutup)
   const MENU = [
     ['Kelompok & Iuran', 'ungu', 'kelompok', [['kelompok', 'Kelompok kepesertaan', 'Acuan upah, tarif JKK, program', 'kelompok'], ['npp', 'Data NPP', 'Ubah satu atau beberapa NPP', 'npp'], ['keringanan', 'Keringanan iuran', 'Per kelompok, berperiode', 'keringanan'], ['target', 'Target per desa', 'Untuk persentase laporan', 'target']]],
-    ['Peserta', 'biru', 'peserta', [['bebasjp', 'Bebas JP', 'Usia pensiun: JP tidak ditagih', 'bebasjp'], ['impornpp', 'Impor PDF per NPP', 'Daftar Upah TK dari sistem', 'unggah'], ['impor', 'Impor Excel peserta', 'Template + periksa per baris', 'tabel']]],
+    ['Peserta', 'biru', 'peserta', [['bebasjp', 'Bebas JP', 'Usia pensiun: JP tidak ditagih', 'bebasjp'], ['impornpp', 'Impor PDF per NPP', 'Daftar Upah TK dari sistem', 'unggah'], ['impor', 'Impor Excel peserta', 'Template + periksa per baris', 'tabel'], ['periksa', 'Periksa data', 'Usia pensiun, NIK, kelengkapan', 'perhatian']]],
     ['Tagihan & Bank', 'hijau', 'tagihan', [['bank', 'Batas JP, judul, kode bayar', 'Berlaku untuk semua tagihan', 'bank'], ['ibr', 'Data IBR (saldo iuran)', 'Impor file IBR', 'rp'], ['cocok', 'Cocokkan laporan', 'Monitoring & ITW-ITB', 'laporan'], ['npp-bpu', 'NPP BPU tanpa kode bayar', 'Lengkapi kode Bank Jatim', 'kunciBayar']]],
     ['Dokumen & Aktivitas', 'oranye', 'dokumen', [['arsip', 'Arsip tagihan di Drive', 'Perlu sinyal', 'arsip'], ['riwayat', 'Riwayat aktivitas', 'Batalkan sampai 30 hari', 'riwayat']]],
     ['Aplikasi', 'abu', 'aplikasi', [['data', 'Data & sinkron', 'Spreadsheet, PIN, cadangan', 'sinkron'], ['aplikasi', 'Akses & alamat aplikasi', 'Alamat HP/komputer', 'hp'], ['cache', 'Hapus cache daftar desa', 'Setelah ubah sheet dropdown', 'hapus']]]
@@ -8951,8 +9245,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   // ---------- NPP ----------
   async function vNpp(v, p) {
     setTitle('Data NPP', 'Ketuk untuk ubah · centang untuk ubah sekaligus');
-    const f = { q: '', kel: p.kel || '', kec: '', desa: '', bpuTanpaKode: !!p.bpuTanpaKode, gabung: !!p.gabung, mungkinGabung: !!p.mungkinGabung };
-    v.innerHTML = '<button class="btn p block" id="n-add">Tambah NPP</button><input type="search" id="n-q" placeholder="Cari NPP, desa, nama BU">' +
+    const f = { q: p.q || '', kel: p.kel || '', kec: '', desa: '', bpuTanpaKode: !!p.bpuTanpaKode, gabung: !!p.gabung, mungkinGabung: !!p.mungkinGabung };
+    v.innerHTML = '<button class="btn p block" id="n-add">Tambah NPP</button><input type="search" id="n-q" placeholder="Cari NPP, desa, nama BU" value="' + esc(f.q) + '">' +
       acc('Filter', '<span id="n-fs"></span>', '<select id="n-kel">' + opt(K().map(k => ({ v: k.kode, t: k.nama })), f.kel, 'Semua kelompok') + '</select><div class="row2"><select id="n-kec">' + opt(W().kecamatan, '', 'Kecamatan') + '</select><select id="n-desa">' + opt([], '', 'Desa') + '</select></div><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="n-bpu"' + (f.bpuTanpaKode ? ' checked' : '') + ' style="width:20px;height:20px;accent-color:var(--brand)"> BPU tanpa kode bayar</label>' +
         '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="n-gab"' + (f.gabung ? ' checked' : '') + ' style="width:20px;height:20px;accent-color:var(--brand)"> NPP gabungan (beberapa kelompok)</label>' +
         '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="n-mgab"' + (f.mungkinGabung ? ' checked' : '') + ' style="width:20px;height:20px;accent-color:var(--brand)"> Mungkin gabungan, belum dipastikan</label>', { open: f.bpuTanpaKode || f.gabung || !!f.kel }) +
@@ -9761,7 +10055,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const g = daftar.filter(x => x.gab); if (!g.length) return '';
     return '<div class="note info">' + g.length + ' desa memakai satu NPP untuk beberapa kelompok. Desanya dihitung ikut di tiap kelompok itu, orangnya tetap dihitung sekali.</div>';
   }
-  const tombolCak = () => '<div class="tiga"><button class="btn" data-cak="pdf">PDF A4</button><button class="btn" data-cak="pres">Presentasi</button><button class="btn" data-cak="lap" title="Pilih tanggal, saring kelompok, LKD dipecah">Laporan</button></div>';
+  const tombolCak = () => '<div class="tiga empat"><button class="btn" data-cak="wa">Bagikan</button><button class="btn" data-cak="pdf">PDF A4</button><button class="btn" data-cak="pres">Presentasi</button><button class="btn" data-cak="lap" title="Pilih tanggal, saring kelompok, LKD dipecah">Laporan</button></div>';
 
   // ---------- isi satu desa (halaman HP & panel komputer) ----------
   function isiDesaHtml(C, R, x) {
@@ -9772,15 +10066,16 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     return '<div class="kpis k3">' + kpiKotak('Peserta aktif', num(R.total), 'hero') + kpiKotak('Program ' + esc(C.utamaNama), ut ? esc((ut.npp[0] || {}).program || ut.peserta[0].program || '–') : '<span style="color:var(--danger)">–</span>') + kpiKotak('Kelompok terisi', R.terisi + '<small>/' + R.lengkap + '</small>') + '</div>' +
       (R.belum.length ? '<div class="note warn">Belum ada peserta: <b>' + R.belum.map(esc).join(', ') + '</b>.</div>' : '<div class="note ok">Lengkap: ' + R.lengkap + ' kelompok sudah ada peserta.</div>') +
       (beda ? '<div class="note info">Di daftar cakupan tertulis ' + num(x.n) + ' orang karena dihitung menurut tanggal masuk dan tanggal nonaktifnya.</div>' : '') +
-      '<div class="btns">' + (viewBoleh('mutasi') ? '<button class="btn" data-dk="tambah">+ Pekerja</button>' : '') + (nama && R.total ? '<button class="btn" data-dk="salin">Salin daftar nama</button>' : '') + '</div>' +
+      '<div class="btns aksi-d">' + (viewBoleh('mutasi') ? '<button class="btn" data-dk="tambah">+ Pekerja</button>' : '') + (x ? '<button class="btn" data-dk="wa">Bagikan</button>' : '') + (nama && R.total ? '<button class="btn" data-dk="salin">Salin daftar nama</button>' : '') + '</div>' +
       kartuD('Rincian pekerja per kelompok', num(R.total) + ' orang', tabelRincian(['Program', 'Pekerja'], barisRincianProfil(R))) + kartuLaporanDesa(C.coc, x) +
       (nama && R.total ? '<div class="sec" style="margin:0">Nama pekerja · ketuk kelompok</div>' + R.kelompok.filter(k => k.peserta.length || k.npp.length).map(k => acc(esc(k.nama), k.peserta.length + ' orang' + (k.npp.length ? ' · NPP ' + k.npp.map(n => esc(n.npp)).join(', ') : ' · belum ada NPP'),
         k.npp.map(nppBaris).join('') + (k.gabung ? '<div class="tumpuk" style="padding:8px 16px 12px"><div class="note info">Satu NPP untuk ' + k.gabung.map(g => esc(g.nama)).join(' dan ') + '. Tagihannya tetap satu.' + (k.peserta.length ? '<br>' + esc(teksPilah(k)) + '.' : '') + '</div><button class="btn sm" data-pilah="' + esc(k.npp[0].npp) + '" style="align-self:flex-start">Pilah nama</button></div>' : '') +
         (k.peserta.map(orangRow).join('') || '<div class="empty">Belum ada peserta aktif di NPP ini.</div>'),
         { cls: 'flush', end: k.gabung ? '<span class="b warn">Gabungan</span>' : k.jenis ? '<span class="b ' + (k.jenis === 'BPU' ? 'bpu' : 'pu') + '">' + k.jenis + '</span>' : '' })).join('') : '');
   }
-  function bindDesa(el, R) {
-    bindCocok(el);
+  function bindDesa(el, R, C, x) {
+    bindCocok(el); isiTunggakDesa(el);
+    const w = $('[data-dk="wa"]', el); if (w) w.onclick = () => bagikan(teksCakupan(C, x.kec, x));
     $$('[data-id]', el).forEach(b => b.onclick = () => go('detail', { id: b.dataset.id }));
     $$('[data-pilah]', el).forEach(b => b.onclick = () => go('pilah', { kec: R.kec, desa: R.desa, npp: b.dataset.pilah }));
     const t = $('[data-dk="tambah"]', el); if (t) t.onclick = () => { LS.set('loc', { kel: '', kec: R.kec, desa: R.desa }); LS.set('mutasi', 'masuk'); go('mutasi', { mode: 'masuk' }); };
@@ -9808,7 +10103,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       setTitle('Desa ' + Dx.nama, 'Kecamatan ' + Dx.kec);
       const P = await cakProfil(C, Dx.kec, Dx.nama); if (ke !== S.ke) return;
       v.innerHTML = jejakHtml(Dx.kec, Dx.nama, true) + isiDesaHtml(C, P, Dx);
-      bindDesa(v, P);
+      bindDesa(v, P, C, Dx);
       const saudara = C.desa.filter(x => x.kec === Dx.kec).sort(URUT_DESA.a[1]);
       $$('[data-geser]', v).forEach(b => b.onclick = () => { const i = saudara.indexOf(Dx), y = saudara[(i + Number(b.dataset.geser) + saudara.length) % saudara.length]; Object.assign(S.params, { desa: y.nama, dk: y.kec }); render(); });
       $$('[data-jk]', v).forEach(b => b.onclick = () => go('cakupan', b.dataset.jk ? { kec: b.dataset.jk } : {}));
@@ -9840,10 +10135,10 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       if (!kk) {
         v.innerHTML = segKab + (q.lihat === 'desa' ? listHp()
           : q.lihat === 'kel' ? '<div class="card pad">' + kelompokHtml(C, null, ds) + '</div>' + catatanGab(ds) + '<p class="small muted" style="text-align:center;margin:0">Ketuk kelompok untuk melihat desa yang belum ikut.</p>'
-          : kpi + kartuCocok(C.coc, '') + petaAcc() + kartuD('Peserta per program', '', programHtml(X.prog)) + tombolCak() + '<div class="sec">' + daftarKec.length + ' kecamatan</div><div class="card">' +
+          : kpi + kartuCocok(C, '') + petaAcc() + kartuD('Peserta per program', '', programHtml(X.prog)) + tombolCak() + '<div class="sec">' + daftarKec.length + ' kecamatan</div><div class="card">' +
             daftarKec.map(k => '<button class="row" data-kec="' + esc(k.nama) + '"><span class="m"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2" style="display:block">' + nTerdaftar(k.k) + '/' + k.desa + ' desa terdaftar · ' + k.lengkap + ' lengkap</span></span><b class="num">' + num(k.n) + '</b><span class="chev"></span></button>').join('') + '</div>');
       } else {
-        v.innerHTML = jejakHtml(kk.nama, '', true) + kpi + kartuCocok(C.coc, kk.nama) + kartuD('Peserta per program', '', programHtml(X.prog)) + tombolCak() +
+        v.innerHTML = jejakHtml(kk.nama, '', true) + kpi + kartuCocok(C, kk.nama) + kartuD('Peserta per program', '', programHtml(X.prog)) + tombolCak() +
           segHtml('klihat', [['daftar', 'Daftar desa'], ['heat', 'Heat maps'], ['kel', 'Kelompok']], q.kecLihat) +
           (q.kecLihat === 'heat' ? '<div class="card pad">' + heatmapHtml(kk, C.pecah, { klik: true }) + '<div style="margin-top:10px">' + legendaHtml(!!kk.target) + '</div>' + (adaGab(kk, C.pecah) ? '<p class="small muted" style="margin:8px 0 0">' + CAT_GAB + '</p>' : '') + '</div>'
             : q.kecLihat === 'kel' ? '<div class="card pad">' + kelompokHtml(C, kk, ds) + '</div>' + catatanGab(ds) : listHp()) + tkHtml;
@@ -9859,9 +10154,9 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       const kartuKel = kartuD('Desa yang ikut & total pekerja, per kelompok', 'klik kelompok untuk melihat desa yang belum ikut', kelompokHtml(C, kk, ds)) + catatanGab(ds);
       const P = PD;
       const kanan = Dx ? '<div class="panel-desa" id="ck-desa"><div class="kd-k panel-kepala"><div><h2>Desa ' + esc(Dx.nama) + '</h2><div class="ss">Kec. ' + esc(Dx.kec) + '</div></div><button class="btn sm" data-tutup="1">Tutup</button></div>' + isiDesaHtml(C, P, Dx) + '</div>'
-        : kk ? kartuCocok(C.coc, kk.nama) + kartuD('Peserta per program', '', programHtml(X.prog)) + kartuKel + tkHtml : kartuCocok(C.coc, '') + petaAcc() + kartuD('Peserta per program', '', programHtml(X.prog));
+        : kk ? kartuCocok(C, kk.nama) + kartuD('Peserta per program', '', programHtml(X.prog)) + kartuKel + tkHtml : kartuCocok(C, '') + petaAcc() + kartuD('Peserta per program', '', programHtml(X.prog));
       v.innerHTML = '<div class="cak-atas">' + (kk ? jejakHtml(kk.nama, '', true) : segKab) + tombolCak() + '</div>' + kpi + '<div class="grid-d"><div class="d8 kolom">' + (kk || q.lihat === 'desa' ? tabel() : q.lihat === 'kel' ? kartuKel : tabKec()) + '</div><div class="d4 kolom">' + kanan + '</div></div>';
-      if (P) bindDesa($('#ck-desa', v), P);
+      if (P) bindDesa($('#ck-desa', v), P, C, Dx);
       const tt = $('[data-tutup]', v); if (tt) tt.onclick = () => ubah({ desa: '', dk: '' });
     }
 
@@ -9886,7 +10181,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     $$('[data-geser]', v).forEach(b => b.onclick = () => { const L = C.R.kec.map(k => k.nama).sort((a, c) => a.localeCompare(c)), y = L[(L.indexOf(kk.nama) + Number(b.dataset.geser) + L.length) % L.length]; ubah({ kec: y, desa: '', dk: '', buka: '', hal: 0, banyak: 25 }); });
     const opsi = { pecah: LS.get('lapPecah', false), lingkup };
     $$('[data-cak]', v).forEach(b => b.onclick = () => {
-      if (b.dataset.cak === 'pdf') siapkanPdf(() => pdfLaporan(R, opsi), 'Laporan Cakupan ' + (lingkup ? 'Kec. ' + lingkup : 'Kab. Pamekasan') + ' (' + tglID(R.posisi) + ').pdf');
+      if (b.dataset.cak === 'wa') bagikan(teksCakupan(C, lingkup));
+      else if (b.dataset.cak === 'pdf') siapkanPdf(() => pdfLaporan(R, opsi), 'Laporan Cakupan ' + (lingkup ? 'Kec. ' + lingkup : 'Kab. Pamekasan') + ' (' + tglID(R.posisi) + ').pdf');
       else if (b.dataset.cak === 'pres') presentasi(R, opsi);
       else { LS.set('lapLingkup', lingkup); go('laporan', { posisi: today() }); }
     });
@@ -9952,14 +10248,30 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     const L = x.npp.map(n => D.peta[n.npp]).filter(Boolean);
     if (!L.length) return '';
     return kartuD('Program & iuran per NPP', tglLaporan(D), '<div class="lap-npp">' + L.map(n => '<div class="lap-b"><div class="lap-a"><b>' + esc(n.kelNama) + '</b><span>' + esc(n.program || '-') + ' · ' + num(n.tk) + ' orang</span></div>' +
-      duaBaris(n) + tombolSamakan(n) + '</div>').join('') + '</div>');
+      duaBaris(n) + (viewBoleh('tunggakan') && (n.bayar === 'nunggak' || n.bayar === 'belum') ? '<div class="lap-k" data-tgk="' + esc(n.npp) + '"></div>' : '') + tombolSamakan(n) + '</div>').join('') + '</div>');
   }
-  /** Baris masuk ke layar Cocokkan laporan (di Cakupan kabupaten / kecamatan). */
-  function kartuCocok(D, kec) {
-    if (!D || !D.ada) return '';
-    const n = hitungCocok(D, kec), cek = n.perlu + n.usul;
-    return '<div class="card"><button class="row" data-cocok="' + esc(kec || '') + '" style="border-top:0">' + ikonKotak('laporan', 'hijau') + '<span class="m"><span class="t1" style="display:block">Cocokkan laporan</span><span class="t2" style="display:block;white-space:normal">' + tglLaporan(D) + '</span></span>' +
-      '<span class="b ' + (cek ? 'warn' : 'ok') + '">' + (cek ? num(cek) + ' perlu dicek' : 'Cocok') + '</span><span class="chev"></span></button></div>';
+  /** 5.1.0: perkiraan tunggakan tiap NPP di halaman desa, dihitung setelah halamannya tampil. */
+  async function isiTunggakDesa(el) {
+    const L = $$('[data-tgk]', el); if (!L.length) return;
+    let T; try { T = await tunggakData(); } catch (e) { console.error(e); return; }
+    L.forEach(b => {
+      const n = T.peta[b.dataset.tgk], r = n && hitungTunggak(n, T.lalu), u = r && (r.bulan.length || n.bayar === 'nunggak') ? belumUtuh(r) : '';
+      if (r && r.iuran) b.innerHTML = 'Tunggakan ' + r.teks + ': <b style="color:var(--ink)">±' + rp(r.sisa) + '</b>' + (r.tutup ? ' (tertutup saldo IBR)' : r.saldo ? ' (dikurangi saldo IBR ' + rp(r.saldo) + ')' : '') + (u ? '<br>' + esc(u) : '');
+      else if (u) b.textContent = 'Tunggakan belum terhitung: ' + u;
+      else b.remove();
+    });
+  }
+  /** Kartu "yang perlu digarap" di Cakupan kabupaten / kecamatan: Cocokkan laporan, Rekap tunggakan, Desa hampir lengkap. */
+  function kartuCocok(C, kec) {
+    const D = C.coc, garap = C.desa.filter(x => (!kec || x.kec === kec) && x.isi === C.nWajib - 1).length, isi = [];
+    const baris = (attr, ikon, judul, sub, tanda) => '<button class="row" ' + attr + '="' + esc(kec || '') + '">' + ikon + '<span class="m"><span class="t1" style="display:block">' + judul + '</span><span class="t2" style="display:block;white-space:normal">' + sub + '</span></span>' + tanda + '<span class="chev"></span></button>';
+    if (D && D.ada) {
+      const n = hitungCocok(D, kec), cek = n.perlu + n.usul;
+      isi.push(baris('data-cocok', ikonKotak('laporan', 'hijau'), 'Cocokkan laporan', tglLaporan(D), '<span class="b ' + (cek ? 'warn' : 'ok') + '">' + (cek ? num(cek) + ' perlu dicek' : 'Cocok') + '</span>'));
+      if (viewBoleh('tunggakan') && D.meta.tglItw) isi.push(baris('data-tunggak', ikonKotak('rp', 'hijau'), 'Rekap tunggakan', 'per desa, kelompok, kecamatan', '<span class="b ' + (n.nunggak ? 'red' : 'ok') + '">' + (n.nunggak ? num(n.nunggak) + ' NPP' : 'Tidak ada') + '</span>'));
+    }
+    if (garap) isi.push(baris('data-hampir', ikonKotak('target', 'ungu'), 'Desa hampir lengkap', 'tinggal kurang 1 kelompok', '<span class="b">' + num(garap) + ' desa</span>'));
+    return isi.length ? '<div class="card daftar-tg">' + isi.join('') + '</div>' : '';
   }
   /** Jenis yang bisa disaring: [kode, judul, syarat]. "usul" = lembaga desa di Monitoring yang belum dicatat. */
   const JENIS_COCOK = [
@@ -9989,6 +10301,8 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   function bindCocok(el) {
     $$('[data-samakan]', el).forEach(b => b.onclick = e => { e.stopPropagation(); samakanProgram(b.dataset.samakan); });
     $$('[data-cocok]', el).forEach(b => b.onclick = () => go('cocok', b.dataset.cocok ? { kec: b.dataset.cocok } : {}));
+    $$('[data-tunggak]', el).forEach(b => b.onclick = () => go('tunggakan', b.dataset.tunggak ? { kec: b.dataset.tunggak } : {}));
+    $$('[data-hampir]', el).forEach(b => b.onclick = () => go('garapan', b.dataset.hampir ? { kec: b.dataset.hampir } : {}));
   }
 
   // ---------- layar ----------
@@ -10056,6 +10370,268 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
       const s = await api('pengaturan'); await simpan((String(s.NPP_BUKAN || '').match(/\d{5,12}/g) || []).concat(u.npp));
     });
     $$('[data-tampil]', v).forEach(b => b.onclick = () => simpan([]));
+  }
+  // =====================================================================
+  //  REKAP TUNGGAKAN (5.1.0): iuran yang belum dibayar per desa, per kelompok, per kecamatan, dan jumlah rupiahnya.
+  //  Bulan yang belum dibayar menurut ITW-ITB; rupiahnya dihitung mesin yang sama dengan tagihan, dikurangi saldo IBR, tanpa denda.
+  //  Bulan berjalan belum dihitung tunggakan (sama dengan "perkiraan tunggakan" di LENSA); bisa diikutkan lewat pilihan "Dihitung s.d.".
+  // =====================================================================
+  async function tunggakData() {
+    await boot();
+    if (S.tung && S.tung.boot === S.boot && S.tung.tgl === today()) return S.tung;
+    const b = S.boot, D = await api('tunggakan'), peta = {};
+    D.npp.forEach(n => { peta[n.npp] = n; });
+    S.tung = Object.assign(D, { boot: b, tgl: today(), peta });
+    return S.tung;
+  }
+  const BLN_YM = s => BLN[Number(String(s).slice(5)) - 1];
+  /** "Nov 2026" · "Sep–Nov 2026" · "Des 2025–Mar 2026" dari daftar bulan berurutan. */
+  function rentangBulan(L) {
+    if (!L.length) return '';
+    const a = L[0], z = L[L.length - 1], ya = a.slice(0, 4), yz = z.slice(0, 4);
+    return a === z ? BLN_YM(a) + ' ' + ya : BLN_YM(a) + (ya === yz ? '' : ' ' + ya) + '–' + BLN_YM(z) + ' ' + yz;
+  }
+  /** Satu NPP sampai bulan tertentu: bulan yang belum dibayar, iurannya, saldo IBR yang dipakai, dan sisanya. */
+  function hitungTunggak(n, sampai) {
+    const bulan = n.bulan.filter(b => b.ym <= sampai), iuran = bulan.reduce((s, b) => s + b.iuran, 0), saldo = Math.min(n.saldo, iuran);
+    const isi = bulan.findIndex(b => b.tk); // bulan-bulan awal tanpa pekerja tercatat = belum terhitung (tanggal masuknya sesudah bulan itu)
+    return { n, bulan, teks: rentangBulan(bulan.map(b => b.ym)), tk: bulan.length ? bulan[bulan.length - 1].tk : 0, iuran, saldo, sisa: iuran - saldo, tutup: iuran > 0 && saldo >= iuran,
+      kosong: isi < 0, lubang: isi > 0 ? rentangBulan(bulan.slice(0, isi).map(b => b.ym)) : '' };
+  }
+  /** Yang membuat angkanya belum utuh ('' bila sudah utuh); dipakai di rincian, tabel, dan Excel. */
+  function belumUtuh(r) {
+    return [r.kosong ? (!r.n.bulan.some(b => b.tk) ? 'tidak ada pekerja aktif yang tercatat' : r.bulan.length ? 'tanggal masuk semua pekerjanya sesudah bulan itu' : 'tanggal masuk pekerjanya belum ada') : '', r.lubang ? r.lubang + ' belum terhitung, tanggal masuk pekerjanya sesudah bulan itu' : '',
+      r.n.kurang ? num(r.n.kurang) + ' orang belum terhitung, acuan upahnya kosong' : ''].filter(Boolean).join('; ');
+  }
+  const sampaiBulan = (D, q) => (q.sampai === 'ini' ? D.kini : D.lalu);
+  /** Baris NPP menurut saringan q = { kec, kel, lama: 'nunggak'|'belum'|'semua', sampai }. */
+  function barisTunggak(D, q) {
+    const s = sampaiBulan(D, q);
+    return D.npp.filter(n => (!q.kec || n.kec === q.kec) && (!q.kel || n.kel === q.kel) && (!q.lama || q.lama === 'semua' || n.bayar === q.lama)).map(n => hitungTunggak(n, s)).filter(r => r.bulan.length || r.n.bayar === 'nunggak');
+  }
+  const jmlSisa = L => L.reduce((s, r) => s + r.sisa, 0);
+  const takTerhitung = r => !r.iuran && !!belumUtuh(r);
+  const nilaiTunggak = L => { const s = jmlSisa(L); return s || !L.some(takTerhitung) ? rp(s) : 'Belum terhitung'; }; // Rp0 hanya bila memang nol
+  /** Kumpulkan per kunci: { kunci, baris, sisa }, urut dari yang terbesar. */
+  function kumpulTunggak(L, kunci) {
+    const peta = {}, out = [];
+    L.forEach(r => { const k = kunci(r.n); if (!peta[k]) out.push(peta[k] = { kunci: k, n: r.n, baris: [], sisa: 0 }); peta[k].baris.push(r); peta[k].sisa += r.sisa; });
+    return out.sort((a, b) => b.sisa - a.sisa || a.kunci.localeCompare(b.kunci));
+  }
+  const kunciTunggak = n => (n.desa ? n.kec + '|' + n.desa : n.kec + '|');
+  const nDesaTunggak = L => new Set(L.filter(r => r.n.desa).map(r => r.n.kec + '|' + r.n.desa)).size;
+  const rpRingkas = v => { const f = (x, s) => 'Rp' + (Math.round(x * 10) / 10).toLocaleString('id-ID') + ' ' + s; return v >= 1e9 ? f(v / 1e9, 'miliar') : v >= 1e6 ? f(v / 1e6, 'juta') : rp(v); };
+  const tempatTunggak = n => (n.desa ? esc(n.desa) : 'Tingkat kecamatan');
+  /** "sejak Jul 2026" / "belum pernah bayar" untuk beberapa NPP di satu desa. */
+  function sejakTunggak(L) {
+    const pernah = L.filter(r => !r.n.blth).length, m = L.filter(r => r.bulan.length).map(r => r.bulan[0].ym).sort()[0];
+    return (m ? 'sejak ' + BLN_YM(m) + ' ' + m.slice(0, 4) : '') + (pernah ? (m ? ' · ' : '') + (pernah === L.length ? 'belum pernah bayar' : pernah + ' NPP belum pernah bayar') : '');
+  }
+  const LAMA_TUNGGAK = [['nunggak', '> 3 bulan', 'iuran terakhir lebih dari 3 bulan lalu'], ['belum', '1–3 bulan', 'belum bayar 1–3 bulan'], ['semua', 'Semua', 'semua yang belum bayar']];
+  const KET_TUNGGAK = { nunggak: 'Iuran terakhir lebih dari 3 bulan yang lalu, atau belum pernah dibayar.', belum: 'Bisa wajar bila desanya membayar triwulanan.', semua: 'Semua NPP yang masih punya bulan belum dibayar.' };
+
+  /** Rincian satu NPP (dipakai di rekap & halaman desa). */
+  function rinciTunggakHtml(r) {
+    const n = r.n;
+    return '<div class="lap-b"><div class="lap-a"><b>' + esc(n.kelNama) + '</b><span>' + nilaiTunggak([r]) + '</span></div>' +
+      (r.bulan.length ? '<div class="lap-k">Belum dibayar <b style="color:var(--ink)">' + r.teks + '</b>' + (r.kosong ? '' : ' · ' + num(r.tk) + ' orang') + '</div>' : '') +
+      '<div class="lap-k">NPP ' + esc(n.npp) + ' · ' + (n.blth ? 'iuran terakhir ' + blnPendek(n.blth) : 'belum pernah bayar' + (r.kosong ? '' : ', dihitung sejak pekerja pertama masuk')) + '</div>' +
+      (r.saldo ? '<div class="lap-k">Iuran ' + rp(r.iuran) + ' dikurangi saldo IBR ' + rp(r.saldo) + (r.tutup ? ' <span class="b ok">Tertutup saldo IBR</span>' : '') + '</div>' : '') +
+      (n.acuanKini && r.bulan.length ? '<div class="lap-k">Acuan upah s.d. ' + blnPendek(n.acuanKini) + ' belum tercatat, jadi memakai acuan sekarang</div>' : '') +
+      (belumUtuh(r) ? '<div class="lap-k beda">' + (r.kosong ? 'Belum bisa dihitung: ' : '') + esc(belumUtuh(r)) + '</div>' : '') + '</div>';
+  }
+
+  /** "62 NPP Pekerja Rentan dan 3 NPP lain karena tidak ada di laporan ITW-ITB; 2 NPP karena sudah nonaktif di Monitoring" ('' bila tidak ada). */
+  function luarTunggak(D, q) {
+    const L = (D.luar || []).filter(n => (!q.kec || n.kec === q.kec) && (!q.kel || n.kel === q.kel)), bpu = L.filter(n => n.sebab === 'laporan' && n.jenis === 'BPU').length, lain = L.filter(n => n.sebab === 'laporan' && n.jenis !== 'BPU').length, na = L.filter(n => n.sebab === 'nonaktif').length;
+    return [bpu || lain ? [bpu ? num(bpu) + ' NPP Pekerja Rentan' : '', lain ? num(lain) + ' NPP' + (bpu ? ' lain' : '') : ''].filter(Boolean).join(' dan ') + ' karena tidak ada di laporan ITW-ITB' : '', na ? num(na) + ' NPP karena sudah nonaktif di Monitoring' : ''].filter(Boolean).join('; ');
+  }
+
+  // ---------- teks WhatsApp & Excel ----------
+  const lingkupTunggak = q => [q.kel ? kelNama(q.kel) : '', q.kec ? 'Kec. ' + q.kec : 'Kab. Pamekasan'].filter(Boolean).join(' · ');
+  function teksTunggak(D, q) {
+    const L0 = barisTunggak(D, q), L = L0.filter(r => r.sisa > 0), s = sampaiBulan(D, q), MAKS = 30, lihat = q.lihat || 'desa', nol = L0.filter(takTerhitung).length;
+    const G = lihat === 'kel' ? kumpulTunggak(L, n => n.kel) : lihat === 'kec' ? kumpulTunggak(L, n => n.kec) : kumpulTunggak(L, kunciTunggak);
+    const isi = G.slice(0, MAKS).map(g => (lihat === 'kel' ? '📌 *' + kelNama(g.n.kel) + '*: ' + rp(g.sisa) + '\n    ' + num(g.baris.length) + ' NPP di ' + num(nDesaTunggak(g.baris)) + ' desa'
+      : lihat === 'kec' ? '📌 *' + g.n.kec + '*: ' + rp(g.sisa) + '\n    ' + num(g.baris.length) + ' NPP di ' + num(nDesaTunggak(g.baris)) + ' desa'
+        : '📌 *' + (g.n.desa || 'Tingkat kecamatan') + '*' + (q.kec ? '' : ' (' + g.n.kec + ')') + ': ' + rp(g.sisa) + '\n' + g.baris.map(r => '    • ' + r.n.kelNama + ': ' + r.teks).join('\n'))).join('\n');
+    return '📋 *Rekap iuran belum dibayar*\n' + lingkupTunggak(q) + ' · s.d. ' + blnID(s) + '\nMenurut laporan ITW-ITB ' + tglPanjang(D.meta.tglItw) + '\n\n💰 Perkiraan: *' + rp(jmlSisa(L)) + '*\n' + num(L.length) + ' NPP di ' + num(nDesaTunggak(L)) + ' desa' +
+      (q.lama === 'nunggak' ? ', iuran terakhir lebih dari 3 bulan lalu' : '') + (nol ? '\nBelum termasuk ' + num(nol) + ' NPP yang belum bisa dihitung' : '') + (isi ? '\n\n' + isi : '') + (G.length > MAKS ? '\n…dan ' + (G.length - MAKS) + ' lainnya' : '') +
+      '\n\nPerkiraan dihitung dari jumlah pekerja dan acuan upah, sudah dikurangi saldo IBR, belum termasuk denda. Bila sudah membayar, mohon abaikan.\n\n' + KAKI_WA;
+  }
+  function excelTunggak(D, q) {
+    const L = barisTunggak(D, q), s = sampaiBulan(D, q), judul = 'Rekap Iuran Desa Belum Dibayar', sub = [lingkupTunggak(q) + ' · dihitung s.d. ' + blnID(s) + ' · ' + LAMA_TUNGGAK.find(x => x[0] === q.lama)[2],
+      'Bulan belum dibayar menurut ITW-ITB ' + tglPanjang(D.meta.tglItw) + ' · saldo IBR ' + (D.ibr && D.ibr.at ? 'masuk ' + tglPanjang(isoLokal(D.ibr.at)) : 'belum ada'), 'Perkiraan dari pekerja × acuan upah di MyTagihan, belum termasuk denda' + (luarTunggak(D, q) ? '. Tidak ikut dihitung: ' + luarTunggak(D, q) : '')];
+    const kepala = h => h.map(x => ({ v: x, s: xlGaya({ b: true, warna: 'FFFFFF', isi: XL_HEAD, rata: 'center', bungkus: true }) })), T = (v, o) => ({ v, s: xlGaya(o) }), A = (v, o) => ({ v: Math.round(+v || 0), s: xlGaya(Object.assign({ rata: 'right', fmt: '#,##0' }, o || {})) });
+    const lembar = (nama, heads, lebar, baris, lanskap) => { const W = heads.length, akhir = KitTulisXlsx.huruf(W - 1), B = [[{ v: judul, s: { b: true, sz: 14 } }]].concat(sub.map(t => [{ v: t, s: { i: true } }]), [[]], [kepala(heads)], baris); return { nama, kolom: xlKolom(lebar), baris: B, gabung: [1, 2, 3, 4].map(i => 'A' + i + ':' + akhir + i), beku: 6, lanskap: !!lanskap }; };
+    const tot = { b: true, isi: XL_TOTAL }, t0 = n => Array.from({ length: n }, () => T('', tot));
+    const npp = L.map((r, i) => [T(i + 1, { rata: 'center' }), T(r.n.kec), T(r.n.desa || '(tingkat kecamatan)'), T(r.n.kelNama), T(String(r.n.npp), { rata: 'center', fmt: '@' }), T(r.n.nama), T(r.n.program, { rata: 'center' }), A(r.tk), T(r.n.blth ? blnPendek(r.n.blth) : 'belum pernah', { rata: 'center' }), T(r.teks || '-', { rata: 'center' }), A(r.bulan.length), A(r.iuran), A(r.saldo), A(r.sisa), T(r.n.kodeBayar || 'belum diisi', { rata: 'center', fmt: '@' }), T([r.tutup ? 'tertutup saldo IBR' : '', belumUtuh(r), r.n.acuanKini && !r.kosong ? 'acuan upah s.d. ' + blnPendek(r.n.acuanKini) + ' memakai acuan sekarang' : ''].filter(Boolean).join('; '), { bungkus: true })]);
+    npp.push([T('', tot), T('JUMLAH', tot)].concat(t0(5), [A(L.reduce((x, r) => x + r.tk, 0), tot)], t0(3), [A(L.reduce((x, r) => x + r.iuran, 0), tot), A(L.reduce((x, r) => x + r.saldo, 0), tot), A(jmlSisa(L), tot), T('', tot), T('', tot)]));
+    const jumlah = (n, G) => [T('', tot), T('JUMLAH', tot)].concat(t0(n), [A(L.length, tot), A(jmlSisa(L), tot)]);
+    const desa = kumpulTunggak(L, kunciTunggak), kel = kumpulTunggak(L, n => n.kel), kec = kumpulTunggak(L, n => n.kec);
+    return { nama: 'Rekap Tunggakan Iuran Desa sd ' + blnID(s) + (q.kec ? ' - Kec. ' + q.kec : '') + (q.kel ? ' - ' + kelNama(q.kel).replace(/[^\w .-]+/g, ' ') : '') + '.xlsx', lembar: [
+      lembar('Per NPP', ['No', 'Kecamatan', 'Desa', 'Kelompok', 'NPP', 'Nama Badan Usaha', 'Program', 'Pekerja', 'Iuran terakhir', 'Belum dibayar', 'Jumlah bulan', 'Iuran belum dibayar', 'Saldo IBR', 'Perkiraan tunggakan', 'Kode bayar Bank Jatim', 'Keterangan'], [40, 110, 130, 150, 90, 260, 70, 70, 100, 140, 70, 120, 110, 130, 160, 260], npp, true),
+      lembar('Per desa', ['No', 'Kecamatan', 'Desa', 'Kelompok', 'Belum dibayar sejak', 'NPP', 'Perkiraan tunggakan'], [40, 120, 160, 280, 130, 60, 140], desa.map((g, i) => { const m = g.baris.filter(r => r.bulan.length).map(r => r.bulan[0].ym).sort()[0]; return [T(i + 1, { rata: 'center' }), T(g.n.kec), T(g.n.desa || '(tingkat kecamatan)'), T(g.baris.map(r => r.n.kelNama).join(', '), { bungkus: true }), T(m ? blnPendek(m) : '-', { rata: 'center' }), A(g.baris.length), A(g.sisa)]; }).concat([jumlah(3)])),
+      lembar('Per kelompok', ['No', 'Kelompok', 'Desa', 'NPP', 'Perkiraan tunggakan'], [40, 220, 70, 60, 150], kel.map((g, i) => [T(i + 1, { rata: 'center' }), T(kelNama(g.n.kel)), A(nDesaTunggak(g.baris)), A(g.baris.length), A(g.sisa)]).concat([[T('', tot), T('JUMLAH', tot), T('', tot), A(L.length, tot), A(jmlSisa(L), tot)]])),
+      lembar('Per kecamatan', ['No', 'Kecamatan', 'Desa', 'NPP', 'Perkiraan tunggakan'], [40, 220, 70, 60, 150], kec.map((g, i) => [T(i + 1, { rata: 'center' }), T(g.n.kec), A(nDesaTunggak(g.baris)), A(g.baris.length), A(g.sisa)]).concat([[T('', tot), T('JUMLAH', tot), A(nDesaTunggak(L), tot), A(L.length, tot), A(jmlSisa(L), tot)]]))
+    ] };
+  }
+  const isoLokal = t => { const d = new Date(t); return isNaN(d) ? String(t) : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+
+  // ---------- layar ----------
+  async function vTunggakan(v, p) {
+    const ke = S.ke, D = await tunggakData(); if (ke !== S.ke) return;
+    setTitle('Rekap tunggakan', 'Iuran belum dibayar');
+    if (!D.ada) {
+      v.innerHTML = '<div class="card pad"><h2 style="margin:0 0 6px;font-size:17px">Belum ada laporan ITW-ITB</h2><p>Bulan terakhir iuran dibaca dari laporan <b>ITW-ITB</b>. Unggah di <b>LENSA › Impor laporan</b>, ±1 menit kemudian masuk sendiri ke sini.</p>' +
+        '<p class="small muted" style="margin-bottom:0">Sudah pernah diunggah? Di LENSA buka Pusat Kendali, lalu tekan <b>Kirim lagi</b> pada baris IBR untuk MyTagihan Desa.</p></div>';
+      return;
+    }
+    const q = S.params = Object.assign({ kec: '', kel: '', lama: 'nunggak', sampai: 'lalu', lihat: 'desa', buka: '', banyak: 40, hal: 0 }, p), pc = CAK_LEBAR.matches, s = sampaiBulan(D, q);
+    const ubah = o => { Object.assign(S.params, { buka: '', banyak: 40, hal: 0 }, o); render(true); };
+    const L = barisTunggak(D, q), total = jmlSisa(L), tutup = L.filter(r => r.tutup).length, nUtuh = L.filter(belumUtuh).length, n = k => barisTunggak(D, Object.assign({}, q, { lama: k })).length;
+    const atas = '<div class="cocok-atas dua"><select id="tg-kec" aria-label="Kecamatan">' + opt(W().kecamatan, q.kec, 'Semua kecamatan') + '</select><select id="tg-s" aria-label="Dihitung sampai bulan">' +
+      opt([{ v: 'lalu', t: 's.d. ' + blnPendek(D.lalu) }, { v: 'ini', t: 's.d. ' + blnPendek(D.kini) }], q.sampai) + '</select><span class="small muted">' + (D.meta.tglItw ? 'ITW-ITB ' + tglID(D.meta.tglItw) : '') + ' · ' + (D.ibr && D.ibr.at ? 'IBR ' + tglID(isoLokal(D.ibr.at)) : 'IBR belum pernah masuk') + '</span></div>';
+    const chips = '<div class="geser">' + LAMA_TUNGGAK.map(x => '<button class="chip' + (x[0] === q.lama ? ' on' : '') + '" data-lama="' + x[0] + '" aria-pressed="' + (x[0] === q.lama) + '">' + x[1] + ' · ' + num(n(x[0])) + '</button>').join('') +
+      (q.kel ? '<button class="chip on" data-hapuskel="1" aria-label="Hapus saringan ' + esc(kelNama(q.kel)) + '">' + esc(kelNama(q.kel)) + ' ✕</button>' : '') + '</div>';
+    const kpi = '<div class="kpis kpis-d tiga-k">' + kotakKpi('Perkiraan tunggakan s.d. ' + blnID(s), rp(total), 'belum termasuk denda', '', 'hero') + kotakKpi('Desa', num(nDesaTunggak(L)), q.kec ? 'di Kec. ' + esc(q.kec) : 'dari ' + num(W().kecamatan.reduce((a, k) => a + (W().desa[k] || []).length, 0)) + ' desa') + kotakKpi('NPP', num(L.length), tutup ? num(tutup) + ' tertutup saldo IBR' : 'yang belum dibayar') + '</div>';
+    const tombol = '<div class="btns"><button class="btn" id="tg-wa">Bagikan</button><button class="btn" id="tg-xl">Unduh Excel</button></div>';
+    const ketLama = '<p class="small muted" style="margin:0">' + KET_TUNGGAK[q.lama] + '</p>';
+    const catatan = '<p class="small muted" style="margin:0">Perkiraan = iuran tiap bulan yang belum dibayar (pekerja × acuan upah di MyTagihan), dikurangi saldo IBR. Angka resminya tetap menurut sistem.' + (nUtuh ? ' <b>Belum utuh:</b> ' + num(nUtuh) + ' NPP, sebabnya tertulis di rinciannya.' : '') + (luarTunggak(D, q) ? ' <b>Tidak ikut dihitung:</b> ' + luarTunggak(D, q) + '.' : '') + '</p>';
+    const kosong = '<div class="empty">Tidak ada yang belum dibayar di saringan ini.</div>';
+    const barisKel = (G, attr, nama, sub) => G.map(g => '<button class="row" ' + attr + '="' + esc(g.kunci) + '"><span class="m"><span class="t1" style="display:block">' + esc(nama(g)) + '</span><span class="t2" style="display:block">' + sub(g) + '</span></span><b class="num">' + nilaiTunggak(g.baris) + '</b><span class="chev"></span></button>').join('') || kosong;
+    const perKel = () => barisKel(kumpulTunggak(L, x => x.kel), 'data-kelt', g => kelNama(g.n.kel), g => num(g.baris.length) + ' NPP di ' + num(nDesaTunggak(g.baris)) + ' desa');
+    const perKec = () => barisKel(kumpulTunggak(L, x => x.kec), 'data-kect', g => g.n.kec, g => num(g.baris.length) + ' NPP di ' + num(nDesaTunggak(g.baris)) + ' desa');
+    if (pc) {
+      const U = L.slice().sort((a, b) => b.sisa - a.sisa), per = 25, hal = Math.max(1, Math.ceil(U.length / per)), h0 = Math.min(q.hal, hal - 1);
+      const tabel = '<table class="tbl tbl-cocok tbl-tg"><thead><tr><th scope="col">Desa</th><th scope="col">Kelompok</th><th scope="col">NPP</th><th scope="col">Pekerja</th><th scope="col">Iuran terakhir</th><th scope="col">Belum dibayar</th><th scope="col" class="r">Perkiraan tunggakan</th></tr></thead><tbody>' +
+        U.slice(h0 * per, (h0 + 1) * per).map(r => '<tr><td><button class="link" data-buka="' + esc(r.n.npp) + '">' + tempatTunggak(r.n) + '</button><div class="small muted">' + esc(r.n.kec) + '</div></td><td class="bungkus">' + esc(r.n.kelNama) + '</td><td class="num">' + esc(r.n.npp) + '</td><td>' + num(r.tk) + '</td><td>' + (r.n.blth ? blnPendek(r.n.blth) : '<span class="b red">Belum pernah</span>') + '</td><td>' + (r.teks || '–') + '</td><td class="r"><b>' + nilaiTunggak([r]) + '</b>' + (belumUtuh(r) ? '<div class="small" style="color:var(--warn)" title="' + esc(belumUtuh(r)) + '">' + (r.kosong ? (r.n.bulan.some(b => b.tk) ? 'cek tanggal masuk' : 'tidak ada pekerja aktif') : r.iuran ? 'sebagian belum terhitung' : 'acuan upah kosong') + '</div>' : '') + (r.tutup ? '<div class="small" style="color:var(--ok)">tertutup saldo IBR</div>' : r.saldo ? '<div class="small muted">' + num(r.iuran) + ' − IBR ' + num(r.saldo) + '</div>' : '') + '</td></tr>').join('') + '</tbody></table>' + (U.length ? '' : kosong) +
+        (hal > 1 ? '<div class="hal-bawah"><span></span><span class="u"><span class="small muted">Halaman ' + (h0 + 1) + ' dari ' + hal + '</span><button class="btn sm" data-hal="' + (h0 - 1) + '"' + (h0 ? '' : ' disabled') + '>Sebelumnya</button><button class="btn sm" data-hal="' + (h0 + 1) + '"' + (h0 < hal - 1 ? '' : ' disabled') + '>Berikutnya</button></span></div>' : '');
+      v.innerHTML = laporanLama(D) + atas + chips + ketLama + kpi + '<div class="grid-d"><div class="d8 kolom">' + kartuD('Per NPP', num(L.length) + ' NPP · terbesar di atas · klik desa untuk rinciannya', tabel) + catatan + '</div><div class="d4 kolom">' + tombol + kartuD('Per kelompok', 'klik untuk menyaring', '<div class="flush-list">' + perKel() + '</div>') + kartuD('Per kecamatan', 'klik untuk menyaring', '<div class="flush-list">' + perKec() + '</div>') + '</div></div>';
+    } else {
+      const G = q.lihat === 'desa' ? kumpulTunggak(L, kunciTunggak) : [];
+      const daftar = q.lihat === 'kel' ? perKel() : q.lihat === 'kec' ? perKec() : (G.slice(0, q.banyak).map(g => { const buka = q.buka === g.kunci; return '<div class="desa-b' + (buka ? ' buka' : '') + '"><button class="row" data-bt="' + esc(g.kunci) + '" aria-expanded="' + buka + '"><span class="m"><span class="t1" style="display:block">' + tempatTunggak(g.n) + (q.kec ? '' : ' <span class="muted">' + esc(g.n.kec) + '</span>') + '</span><span class="t2" style="display:block;white-space:normal">' + g.baris.map(r => esc(r.n.kelNama)).join(', ') + ' · ' + sejakTunggak(g.baris) + '</span></span><b class="num">' + nilaiTunggak(g.baris) + '</b><span class="chev"></span></button>' +
+        (buka ? '<div class="rinci"><div class="lap-npp">' + g.baris.map(rinciTunggakHtml).join('') + '</div>' + '<button class="btn sm p" data-buka="' + esc(g.n.npp) + '">' + (g.n.desa ? 'Buka desa' : 'Buka kecamatan') + '</button></div>' : '') + '</div>'; }).join('') || kosong);
+      v.innerHTML = laporanLama(D) + atas + chips + ketLama + kpi + tombol + segHtml('tlihat', [['desa', 'Desa'], ['kel', 'Kelompok'], ['kec', 'Kecamatan']], q.lihat) + '<div class="card daftar-tg">' + daftar + '</div>' + (G.length > q.banyak ? '<button class="btn block" data-lagi="1">Tampilkan ' + Math.min(60, G.length - q.banyak) + ' desa lagi</button>' : '') + catatan;
+    }
+    $('#tg-kec', v).onchange = e => ubah({ kec: e.target.value }); $('#tg-s', v).onchange = e => ubah({ sampai: e.target.value });
+    $$('[data-lama]', v).forEach(b => b.onclick = () => ubah({ lama: b.dataset.lama }));
+    $$('[data-tlihat]', v).forEach(b => b.onclick = () => ubah({ lihat: b.dataset.tlihat }));
+    $$('[data-kelt]', v).forEach(b => b.onclick = () => ubah({ kel: b.dataset.kelt, lihat: 'desa' }));
+    $$('[data-kect]', v).forEach(b => b.onclick = () => ubah({ kec: b.dataset.kect, lihat: 'desa' }));
+    $$('[data-hapuskel]', v).forEach(b => b.onclick = () => ubah({ kel: '' }));
+    $$('[data-bt]', v).forEach(b => b.onclick = () => { S.params.buka = q.buka === b.dataset.bt ? '' : b.dataset.bt; render(true); });
+    $$('[data-lagi]', v).forEach(b => b.onclick = () => { S.params.banyak = q.banyak + 60; render(true); });
+    $$('[data-hal]', v).forEach(b => b.onclick = () => { S.params.hal = Math.max(0, Number(b.dataset.hal)); render(true); });
+    $$('[data-buka]', v).forEach(b => b.onclick = () => { const x = D.peta[b.dataset.buka]; go('cakupan', x.desa ? { kec: x.kec, desa: x.desa } : { kec: x.kec }); });
+    $('#tg-wa', v).onclick = () => bagikan(teksTunggak(D, S.params));
+    $('#tg-xl', v).onclick = () => { try { const x = excelTunggak(D, S.params); KitTulisXlsx.unduh(x.nama, KitTulisXlsx.buat(x.lembar)); toast('Excel diunduh: ' + x.nama); } catch (e) { console.error(e); toast('Excel gagal dibuat: ' + (e && e.message ? e.message : e), 'err'); } };
+    geserPilihan(v);
+  }
+  // =====================================================================
+  //  DESA HAMPIR LENGKAP (5.1.0): desa yang tinggal kurang satu kelompok, dengan tanda tindak lanjut dan catatan.
+  //  Desanya keluar sendiri dari daftar begitu kelompok yang kurang sudah punya pekerja. Tanda & catatan ikut sinkron (sheet garapan_desa).
+  // =====================================================================
+  const TANDA_GARAP = [['Belum dihubungi', ''], ['Dihubungi', 'warn'], ['Siap daftar', 'ok']];
+  async function garapData() {
+    const C = await cakData();
+    if (S.garap && S.garap.C === C) return S.garap;
+    const G = await api('garapan'), L = C.desa.filter(x => x.isi === C.nWajib - 1).map(x => {
+      const c = C.grup.wajib.find(y => !y.ikut(x.d)), t = G[(c.key + '|' + x.kec + '|' + x.nama).toLowerCase()] || {};
+      return { id: kunciDesa(x.kec, x.nama), x, nama: x.nama, kec: x.kec, grup: c.key, kurang: c.nama, status: t.status || TANDA_GARAP[0][0], catatan: t.catatan || '', oleh: String(t.oleh || '').split(' · ')[0], waktu: t.waktu || '' };
+    }).sort((a, b) => a.kec.localeCompare(b.kec) || a.nama.localeCompare(b.nama));
+    S.garap = { C, L };
+    return S.garap;
+  }
+  const nTanda = (L, s) => L.filter(g => g.status === s).length;
+  const kelasTanda = s => (TANDA_GARAP.find(t => t[0] === s) || ['', ''])[1];
+  function teksGarapan(C, L, q) {
+    return '📋 *Desa tinggal kurang 1 kelompok*\n' + (q.kec ? 'Kecamatan ' + q.kec : 'Kabupaten Pamekasan') + ' · posisi ' + tglPanjang(C.tgl) + '\n\n' +
+      (L.map(g => '📌 ' + g.nama + (q.kec ? '' : ' (' + g.kec + ')') + ': ' + g.kurang).join('\n') || 'Tidak ada.') + '\n\nKurang satu kelompok lagi supaya semua pekerja desanya terlindungi: ' + C.grup.wajib.map(c => c.nama).join(', ') + '.\n\n' + KAKI_WA;
+  }
+  /** Formulir tindak lanjut satu desa. */
+  function formGarapan(g) {
+    if (!serverBisa('2.9.2')) return toast('Pasang dulu MyTagihan_Desa.gs 2.9.2 di spreadsheet MyTagihan, lalu sinkron.', 'err');
+    let pilih = g.status;
+    sheet('<h2>Tindak lanjut Desa ' + esc(g.nama) + '</h2><p class="small muted" style="margin:0">Kec. ' + esc(g.kec) + ' · kurang <b style="color:var(--danger)">' + esc(g.kurang) + '</b></p>' +
+      '<div class="chips" id="ga-s" role="group" aria-label="Tanda">' + TANDA_GARAP.map(t => '<button class="chip' + (t[0] === pilih ? ' on' : '') + '" data-ts="' + t[0] + '" aria-pressed="' + (t[0] === pilih) + '">' + t[0] + '</button>').join('') + '</div>' +
+      '<div class="field"><label for="ga-c">Catatan</label><textarea id="ga-c" maxlength="300" placeholder="mis. Kades minta contoh surat, telepon lagi Senin">' + esc(g.catatan) + '</textarea><small>Jangan menulis NIK di sini.</small></div>' +
+      (g.waktu ? '<p class="small muted" style="margin:0">Terakhir diubah ' + waktuID(g.waktu) + (g.oleh ? ' oleh ' + esc(g.oleh) : '') + '</p>' : '') +
+      '<div class="btns"><button class="btn" data-close>Batal</button><button class="btn p" id="ga-ok">Simpan</button></div>', (s, close) => {
+      $$('[data-ts]', s).forEach(b => b.onclick = () => { pilih = b.dataset.ts; $$('[data-ts]', s).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+      $('#ga-ok', s).onclick = async () => { const r = await write('simpanGarapan', [{ kec: g.kec, desa: g.nama, grup: g.grup, grupNama: g.kurang, status: pilih, catatan: $('#ga-c', s).value }]); if (r) { close(); render(true); } };
+    });
+  }
+
+  async function vGarapan(v, p) {
+    const ke = S.ke, D = await garapData(), C = D.C; if (ke !== S.ke) return;
+    const q = S.params = Object.assign({ kec: '', grup: '', tanda: '', banyak: 40, hal: 0 }, p), pc = CAK_LEBAR.matches;
+    setTitle(LEBAR() ? 'Desa hampir lengkap' : 'Hampir lengkap', 'Desa kurang 1 kelompok');
+    const ubah = o => { Object.assign(S.params, { banyak: 40, hal: 0 }, o); render(true); };
+    const L0 = D.L.filter(g => !q.kec || g.kec === q.kec), L1 = L0.filter(g => !q.tanda || g.status === q.tanda), L = L1.filter(g => !q.grup || g.grup === q.grup);
+    const chips = '<div class="geser">' + [['', 'Semua']].concat(C.grup.wajib.map(c => [c.key, 'Kurang ' + c.nama])).map(x => [x[0], x[1], L1.filter(g => !x[0] || g.grup === x[0]).length]).filter(x => x[2] || !x[0] || x[0] === q.grup)
+      .map(x => '<button class="chip' + (x[0] === q.grup ? ' on' : '') + '" data-gk="' + esc(x[0]) + '" aria-pressed="' + (x[0] === q.grup) + '">' + esc(x[1]) + ' · ' + x[2] + '</button>').join('') + '</div>';
+    const atas = '<div class="cocok-atas dua"><select id="gr-kec" aria-label="Kecamatan">' + opt(W().kecamatan, q.kec, 'Semua kecamatan') + '</select><select id="gr-t" aria-label="Tanda">' + opt(TANDA_GARAP.map(t => t[0]), q.tanda, 'Semua tanda') + '</select></div>';
+    const kpi = '<div class="kpis k3">' + kpiKotak('Kurang 1 kelompok', num(L0.length) + '<small> desa</small>', 'hero') + kpiKotak('Dihubungi', num(nTanda(L0, 'Dihubungi'))) + kpiKotak('Siap daftar', num(nTanda(L0, 'Siap daftar'))) + '</div>';
+    const tombolTanda = g => '<button class="b garap-t ' + kelasTanda(g.status) + '" data-garapan="' + esc(g.id) + '" aria-label="Desa ' + esc(g.nama) + ', ' + g.status + ', ketuk untuk mengubah">' + g.status + '</button>';
+    const cat = g => (g.catatan || g.waktu ? '<span class="garap-c">' + (g.catatan ? esc(g.catatan) : '') + (g.waktu ? '<span class="muted">' + (g.catatan ? ' · ' : '') + tglID(isoLokal(g.waktu)) + '</span>' : '') + '</span>' : '');
+    const kosong = '<div class="empty">' + (D.L.length ? 'Tidak ada desa di saringan ini.' : 'Tidak ada desa yang tinggal kurang satu kelompok.') + '</div>';
+    let isi;
+    if (pc) {
+      const per = 25, hal = Math.max(1, Math.ceil(L.length / per)), h0 = Math.min(q.hal, hal - 1);
+      isi = '<div class="card pad"><table class="tbl tbl-cocok tbl-gr"><thead><tr><th scope="col">Desa</th><th scope="col">Kecamatan</th><th scope="col">Yang kurang</th><th scope="col">Pekerja sekarang</th><th scope="col">Tanda</th><th scope="col">Catatan</th></tr></thead><tbody>' +
+        L.slice(h0 * per, (h0 + 1) * per).map(g => '<tr><td><button class="link" data-desa="' + esc(g.id) + '">' + esc(g.nama) + '</button></td><td>' + esc(g.kec) + '</td><td><b style="color:var(--danger)">' + esc(g.kurang) + '</b></td><td>' + num(g.x.n) + '</td><td>' + tombolTanda(g) + '</td><td>' + (cat(g) || '<span class="muted">–</span>') + '</td></tr>').join('') + '</tbody></table>' + (L.length ? '' : kosong) +
+        (hal > 1 ? '<div class="hal-bawah"><span></span><span class="u"><span class="small muted">Halaman ' + (h0 + 1) + ' dari ' + hal + '</span><button class="btn sm" data-hal="' + (h0 - 1) + '"' + (h0 ? '' : ' disabled') + '>Sebelumnya</button><button class="btn sm" data-hal="' + (h0 + 1) + '"' + (h0 < hal - 1 ? '' : ' disabled') + '>Berikutnya</button></span></div>' : '') + '</div>';
+    } else {
+      isi = '<div class="card">' + (L.slice(0, q.banyak).map(g => '<div class="row garap" style="cursor:default"><button class="m polos" data-desa="' + esc(g.id) + '"><span class="t1" style="display:block">' + esc(g.nama) + (q.kec ? '' : ' <span class="muted">' + esc(g.kec) + '</span>') + '</span><span class="t2" style="display:block;white-space:normal">Kurang <b style="color:var(--danger)">' + esc(g.kurang) + '</b> · ' + num(g.x.n) + ' orang</span>' + cat(g) + '</button>' + tombolTanda(g) + '</div>').join('') || kosong) + '</div>' +
+        (L.length > q.banyak ? '<button class="btn block" data-lagi="1">Tampilkan ' + Math.min(60, L.length - q.banyak) + ' desa lagi</button>' : '');
+    }
+    v.innerHTML = atas + kpi + chips + isi + '<div class="btns"><button class="btn" id="gr-wa">Bagikan daftar ini</button></div><p class="small muted" style="margin:0;text-align:center">Ketuk tandanya untuk mengubah atau menulis catatan. Desa keluar sendiri dari daftar begitu kelompok yang kurang sudah punya pekerja.</p>';
+    const cari = id => D.L.find(g => g.id === id);
+    $('#gr-kec', v).onchange = e => ubah({ kec: e.target.value, grup: '' }); $('#gr-t', v).onchange = e => ubah({ tanda: e.target.value, grup: '' });
+    $$('[data-gk]', v).forEach(b => b.onclick = () => ubah({ grup: b.dataset.gk }));
+    $$('[data-garapan]', v).forEach(b => b.onclick = () => formGarapan(cari(b.dataset.garapan)));
+    $$('[data-desa]', v).forEach(b => b.onclick = () => { const g = cari(b.dataset.desa); go('cakupan', { kec: g.kec, desa: g.nama }); });
+    $$('[data-lagi]', v).forEach(b => b.onclick = () => { S.params.banyak = q.banyak + 60; render(true); });
+    $$('[data-hal]', v).forEach(b => b.onclick = () => { S.params.hal = Math.max(0, Number(b.dataset.hal)); render(true); });
+    $('#gr-wa', v).onclick = () => bagikan(teksGarapan(C, L, q));
+    geserPilihan(v);
+  }
+  // =====================================================================
+  //  BAGIKAN KE WHATSAPP (5.1.0): ringkasan berisi angka saja (tanpa nama & NIK), bisa diubah dulu sebelum dikirim.
+  // =====================================================================
+  const KAKI_WA = '_BPJS Ketenagakerjaan KC Pamekasan_';
+  const urlWa = t => 'https://api.whatsapp.com/send?text=' + encodeURIComponent(t); // bukan wa.me, supaya emoji tetap utuh
+  const tglPanjang = s => { const [y, m, d] = String(s).slice(0, 10).split('-'); return Number(d) + ' ' + BULAN[Number(m) - 1] + ' ' + y; };
+  /** Lembar pratinjau: teks bisa diubah → Kirim lewat WhatsApp (pilih kontak/grup di WhatsApp) atau Salin. */
+  function bagikan(teks) {
+    sheet('<h2>Bagikan ke WhatsApp</h2><p class="small muted" style="margin:0">Hanya angka, tanpa nama pekerja dan NIK. Teksnya boleh diubah dulu.</p>' +
+      '<textarea id="bg-t" class="teks-wa" aria-label="Teks yang dibagikan"></textarea><div id="bg-p"></div>' +
+      '<a class="btn p block" id="bg-wa" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>' +
+      '<div class="btns"><button class="btn" data-close>Tutup</button><button class="btn" id="bg-salin">Salin teks</button></div>', s => {
+      const t = $('#bg-t', s), a = $('#bg-wa', s);
+      const pas = () => { a.href = urlWa(t.value); $('#bg-p', s).innerHTML = a.href.length > 7000 ? '<div class="note warn">Teksnya panjang. Bila di WhatsApp terpotong, pakai <b>Salin teks</b> lalu tempel di chat.</div>' : ''; };
+      t.value = teks; t.oninput = pas; pas();
+      $('#bg-salin', s).onclick = async () => { try { await navigator.clipboard.writeText(t.value); toast('Teks disalin.'); } catch (e) { t.focus(); t.select(); toast('Tekan lama teksnya, lalu pilih Salin.', 'err'); } };
+    });
+  }
+
+  /** Teks cakupan: satu desa (x), satu kecamatan (kec), atau se-kabupaten. */
+  function teksCakupan(C, kec, x) {
+    const posisi = 'posisi ' + tglPanjang(C.tgl), prog = p => (/^[234]P$/.test(p) ? ', ' + p.charAt(0) + ' program' : '');
+    if (x) {
+      return '📋 *Perlindungan pekerja Desa ' + x.nama + '*\nKec. ' + x.kec + ' · ' + posisi + '\n\n👥 *' + num(x.n) + ' pekerja aktif*\n' +
+        kelompokDesa(C, x).map(k => '• ' + k.nama + ': ' + num(k.n) + ' orang' + prog(k.program)).join('\n') +
+        (x.belum.length ? '\n\n⏳ Belum ikut: ' + x.belum.join(', ') : '\n\n✅ Semua ' + C.nWajib + ' kelompok sudah ikut') + '\n\n' + KAKI_WA;
+    }
+    const ds = kec ? C.desa.filter(y => y.kec === kec) : C.desa, kk = kec ? C.R.kec.find(k => k.nama === kec) : null, total = kk ? kk.n : C.R.kab.n, tk = kk ? kk.tk : C.R.kab.tk;
+    const lengkap = L => L.filter(y => y.isi === C.nWajib).length, daftar = L => L.filter(y => y.n).length;
+    const perKel = C.grup.map(c => '• ' + c.nama + ': ' + ds.filter(y => c.ikut(y.d)).length + '/' + ds.length + ' desa, ' + num(ds.reduce((s, y) => s + c.n(y.d), 0)) + ' orang')
+      .concat((C.R.grupKec || []).filter(g => (tk.grp[g.key] || 0) > 0).map(g => '• ' + g.nama + ' (tingkat kecamatan): ' + num(tk.grp[g.key]) + ' orang'));
+    const rinci = kec ? ds.slice().sort(URUT_DESA.a[1]).map(y => '• ' + y.nama + ': ' + (y.n ? num(y.n) + ' orang' + (y.belum.length ? ', belum ' + y.belum.join(', ') : ', lengkap ✅') : 'belum ada yang terdaftar'))
+      : C.RK.per.slice().sort((a, b) => a.nama.localeCompare(b.nama)).map(k => { const L = C.desa.filter(y => y.kec === k.nama); return '• ' + k.nama + ': ' + num(k.n) + ' orang, ' + daftar(L) + '/' + L.length + ' desa, ' + lengkap(L) + ' lengkap'; });
+    return '📋 *Cakupan perlindungan pekerja desa*\n' + (kec ? 'Kecamatan ' + kec : 'Kabupaten Pamekasan') + ' · ' + posisi + '\n\n👥 *' + num(total) + ' pekerja aktif*\n🏡 ' + daftar(ds) + ' dari ' + ds.length + ' desa sudah terdaftar\n✅ ' + lengkap(ds) + ' desa lengkap ' + C.nWajib + ' kelompok' +
+      '\n\n*Per kelompok*\n' + perKel.join('\n') + '\n\n*Per ' + (kec ? 'desa' : 'kecamatan') + '*\n' + rinci.join('\n') + '\n\n' + KAKI_WA;
   }
   // =====================================================================
   //  IMPOR MASSAL PER NPP (laporan "Daftar Upah Tenaga Kerja" (PU) atau "Rincian Tenaga Kerja Aktif per Wadah" (Pekerja Rentan / BPU) dari sistem)
@@ -10433,7 +11009,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
     dasbor: vDasbor, data: vData,
     beranda: vBeranda, mutasi: vMutasi, tagihan: vTagihan, peserta: vPeserta, detail: vDetail, pengaturan: vPengaturan,
     kelompok: vKelompok, npp: vNpp, keringanan: vKeringanan, target: vTarget, bebasjp: vBebasJP, impor: vImpor, impornpp: vImporNpp, wilayah: vWilayah, pilah: vPilah,
-    bank: vBank, ibr: vIbr, arsip: vArsip, riwayat: vRiwayat, aplikasi: vAplikasi, laporan: vLaporan, cakupan: vCakupan, cocok: vCocok, cari: vCari
+    bank: vBank, ibr: vIbr, arsip: vArsip, riwayat: vRiwayat, aplikasi: vAplikasi, laporan: vLaporan, cakupan: vCakupan, cocok: vCocok, cari: vCari, tunggakan: vTunggakan, garapan: vGarapan, periksa: vPeriksa
   };
   $$('#tabbar button[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
   $('#back').onclick = back;
@@ -10441,7 +11017,7 @@ window.MyTagihan3 = { APP: function () { return APP; }, GAS: GAS, SS: GAS_SS, si
   $('#kunci-atas').onclick = () => M3.kunciSekarang(); // 4.1.1: Kunci selalu terlihat (PIN wajib di MyTagihan)
   $('#cari-atas').onclick = () => { if (S.view === 'cari') { const i = $('#cari-hp'); if (i) i.focus(); } else go('cari'); }; // 4.8.0
   pasangCariLebar(); pasangRiwayat();
-  CAK_LEBAR.addEventListener('change', () => { if (S.view === 'cakupan' || S.view === 'cocok') render(true); });
+  CAK_LEBAR.addEventListener('change', () => { if (['cakupan', 'cocok', 'tunggakan', 'garapan'].indexOf(S.view) >= 0) render(true); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const sc = $('#layer .scrim:last-child'); if (sc) sc.click(); } });
   window.__mt = { S, go, tab, back, pdfLaporan, render, api, cariSemua }; // 4.4: api untuk uji
   KitTema.pasang({ kunci: 'mytagihan_tema', warna: { terang: '#3F1C4D', malam: '#2A1133' } }); // 4.6.0: mode malam

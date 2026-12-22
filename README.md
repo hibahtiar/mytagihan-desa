@@ -1,6 +1,6 @@
-# MyTagihan Desa 5.0 · BPJS Ketenagakerjaan KC Pamekasan
+# MyTagihan Desa 5.1 · BPJS Ketenagakerjaan KC Pamekasan
 
-Versi 5.0.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.9.1 (Cocokkan laporan juga perlu `Hub.gs` 1.12.0 di LENSA PK).
+Versi 5.1.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.9.2 (Cocokkan laporan dan Rekap tunggakan juga perlu `Hub.gs` 1.12.0 di LENSA PK).
 Menu bisa dimatikan per peran dari LENSA PK › Perangkat & pengguna (perlu `MyTagihan_Desa.gs` server 2.6.2).
 
 Iuran pekerja desa Kab. Pamekasan (Aparat, BPD, BUMDes, LKD, Lembaga Adat, Pekerja Rentan): mutasi peserta,
@@ -108,6 +108,18 @@ setelah pengaruh iurannya ditampilkan (bisa dibatalkan lewat Riwayat).
 - **Pekerja**: cari dulu; daftar nama muncul setelah mencari atau menyaring. Tambah, nonaktifkan, dan riwayat mutasi ada di sini.
   NIK di daftar dan rincian ditutup (4 angka akhir); tekan Tampilkan untuk melihat utuh.
 - **Tagihan** tiga langkah: *Pilih* → *Periksa* (angka dihitung, belum ada yang disimpan) → *Hasil* (Excel, Word, PDF, arsip).
+
+## Rekap tunggakan, Desa hampir lengkap, Periksa data, Bagikan (5.1 · server 2.9.2)
+- **Rekap tunggakan** (Beranda › Perlu perhatian, Tagihan, atau Cakupan): iuran yang belum dibayar per desa, per kelompok, dan per kecamatan
+  beserta perkiraan rupiahnya, unduhan Excel, dan teks WhatsApp. Bulan yang belum dibayar dibaca dari laporan ITW-ITB; rupiahnya =
+  pekerja × acuan upah di MyTagihan, dikurangi saldo IBR, tanpa denda. Bulan berjalan tidak dihitung (bisa diikutkan). NPP yang tidak ada di
+  ITW-ITB (Pekerja Rentan) atau sudah nonaktif tidak ikut dihitung dan jumlahnya disebutkan.
+- **Desa hampir lengkap** (Beranda › Perlu perhatian atau Cakupan): desa yang tinggal kurang satu kelompok, dengan tanda (Belum dihubungi,
+  Dihubungi, Siap daftar) dan catatan. Tersimpan di sheet `garapan_desa` (dibuat otomatis) dan sama di semua perangkat. Desanya keluar
+  sendiri dari daftar begitu kelompok yang kurang sudah punya pekerja.
+- **Periksa data** (menu Pekerja, atau Pengaturan / Lainnya › Peserta): peserta JP yang sudah / segera mencapai usia pensiun (umur dibaca dari NIK, tahap
+  usia menurut PP 45/2015), NIK yang janggal, dan kelengkapan NPP. Tidak ada yang berubah sendiri; Bebas JP tetap ditekan petugas.
+- **Bagikan** (Cakupan, halaman kecamatan/desa, Rekap tunggakan, Hampir lengkap): ringkasan angka tanpa nama dan NIK, teksnya bisa diubah dulu.
 
 ## BUMDesma (tingkat kecamatan)
 Kelompok **BUMDesma**: satu NPP per kecamatan, tanpa desa (pilihan Desa terkunci "— tingkat kecamatan —" di Mutasi
