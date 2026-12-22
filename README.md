@@ -1,6 +1,6 @@
 # MyTagihan Desa 4.2 · BPJS Ketenagakerjaan KC Pamekasan
 
-Versi 4.6.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.7.1 (satu file; isian surat tagihan Word yang diingat perlu 2.7.1).
+Versi 4.7.0 · bagian dari LENSA Suite · butuh skrip spreadsheet `MyTagihan_Desa.gs` 2.8.0 (satu file; NPP gabungan perlu 2.8.0).
 Menu bisa dimatikan per peran dari LENSA PK › Perangkat & pengguna (perlu `MyTagihan_Desa.gs` server 2.6.2).
 
 Iuran pekerja desa Kab. Pamekasan (Aparat, BPD, BUMDes, LKD, Lembaga Adat, Pekerja Rentan): mutasi peserta,
@@ -83,9 +83,15 @@ aktivitas di Riwayat (bisa dibatalkan). Unduhan Excel/CSV sistem memotong NIK, j
 PDF Pekerja Rentan (**Rincian Tenaga Kerja Aktif per Wadah**, tanpa kolom upah) juga terbaca; iurannya memakai acuan
 upah kelompok Pekerja Rentan. Nomor HP di PDF itu tidak disimpan.
 
+## NPP gabungan (4.7 · server 2.8.0)
+Satu NPP bisa memuat beberapa kelompok, misalnya Kader Posyandu + Kader PKK. Ditandai di **Data NPP** (Kelompok lain di NPP yang
+sama) atau saat **impor per NPP** (nama yang memuat dua kelompok dikenali, lalu dipastikan). Desa dihitung ikut di semua kelompok itu,
+orangnya dihitung sekali, tagihannya tetap satu per NPP. **Pilah nama** (Profil desa) bersifat pilihan. Pekerja Rentan (BPU) dan
+BUMDesma tidak bisa digabung. Kelengkapan desa = 5 kelompok: Aparat, BPD, BUMDes, LKD (cukup salah satu isinya), Pekerja Rentan.
+
 ## Profil desa / kecamatan
-Peserta › **Profil per desa / kecamatan** (atau ketuk desa di Laporan cakupan). Satu desa: nama peserta aktif per
-kelompok (Aparat, BPD, BUMDes, LKD, …) dengan NPP, plus kelompok yang belum terdaftar; **Salin daftar nama** (tanpa NIK).
+Peserta › **Profil per desa / kecamatan** (atau ketuk desa di Laporan cakupan). Satu desa: tabel rincian
+pekerja per kelompok (program & jumlah), lalu nama peserta aktif per kelompok (Aparat, BPD, BUMDes, LKD, …) dengan NPP, plus kelompok yang belum terdaftar; **Salin daftar nama** (tanpa NIK).
 Seluruh kecamatan: angka per desa dan **NPP tingkat kecamatan** (BUMDesma).
 
 ## BUMDesma (tingkat kecamatan)
